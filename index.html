@@ -98,6 +98,14 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0
 .num small{font-family:var(--f-body);font-weight:600;font-size:.34em;margin-top:.2em;color:var(--muted)}
 .card .num{font-size:min(40cqh,calc(110cqw / var(--nlen,3)))}
 .thumb .num{font-size:18px}
+/* Письменный перевод */
+.russian-writing .qcard{min-height:120px}
+.russian-prompt{font-size:clamp(27px,7vw,44px);line-height:1.4;margin:0;overflow-wrap:anywhere}
+.russian-form,.russian-form .field{display:grid;gap:8px}
+.russian-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.russian-writing input[aria-invalid=true]{border-color:var(--bad)}
+.russian-feedback{margin:0;min-height:1.45em;color:var(--muted)}
+.russian-feedback.russian-correct{color:var(--ok);font-weight:650}
 /* урок */
 .acts-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .act{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);min-height:84px}
@@ -1092,6 +1100,7 @@ var LESSONS = {
   'shop-2': {title:'Слова урока 2', items:[
     {kind:'vocab', practice:'pairs', src:'shop2-words', title:'Слова', sub:'Послушайте слова и найдите пары «иероглифы и перевод»'},
     {kind:'vocab', practice:'listen', src:'shop2-phrases', limit:10, title:'Фразы', sub:'Послушайте фразу и выберите её перевод'},
+    {kind:'russian-writing', title:'Напиши по-русски', sub:'Прочитай иероглифы и напиши перевод.'},
     {kind:'vocab', practice:'listen', src:'weekdays', title:'Дни недели', sub:'Послушайте и выберите день недели'},
     {kind:'vocab', practice:'listen', src:'months', title:'Месяцы', sub:'Послушайте и выберите месяц'},
     {kind:'dates', title:'Даты · сложный уровень', sub:'Услышьте месяц и число и выберите дату'}
@@ -1119,6 +1128,7 @@ function renderLesson(){
   bindSoundCheck();
   app.querySelectorAll('.act').forEach(function(b){ b.onclick = function(){
     var it = L.items[+b.dataset.i];
+    if (it.kind === 'russian-writing') { startRussianWriting(); return; }
     unlockVoice();
     if (it.kind === 'pairs') { lessonSource = it.src; startGame(); }
     else if (it.kind === 'lesson') location.hash = 'lesson=' + it.id;
@@ -1339,6 +1349,183 @@ function renderQuizEnd(){
     '<button class="btn ghost" id="q-menu">К уроку</button></div>';
   document.getElementById('q-again').onclick = function(){ startQuiz(quiz.item); };
   document.getElementById('q-menu').onclick = function(){ quiz = null; route(); };
+}
+
+/* ---------- Перевод с китайского на русский ---------- */
+var RUSSIAN_TRANSLATION_ALTERNATIVES = {
+  '支付宝':['алипэй','алипей'],
+  '微信':['вичат','ви чат','вэйсин'],
+  '想':['думать','хочу'],
+  '买':['купить'],
+  '卖':['продать'],
+  '纸巾':['салфетка','салфетки','бумажная салфетка'],
+  '袋子':['мешок','мешочек'],
+  '洗手间':['уборная'],
+  '这里':['тут'],
+  '然后':['затем','после этого'],
+  '回家':['возвращаться домой','пойти домой','идти домой','домой'],
+  '做买卖':['торговать','вести торговлю','заниматься бизнесом'],
+  '打包':['навынос','на вынос','упаковать с собой'],
+  '对不起':['прости','простите','извини'],
+  '哦':['понятно','ага','а','о'],
+  '说':['сказать','разговаривать'],
+  '会':['мочь','умею','уметь что-то делать'],
+  '一点点':['немного','чуть-чуть','самую малость','капельку'],
+  '牛逼':['круто','очень круто','офигеть','офигенный','заебись','охуенно'],
+  '做':['сделать','заниматься'],
+  '给':['дать','передать','передавать'],
+  '叫':['звать','называть','называться'],
+  '我是外国人':['я иностранец','я иностранка','я иностранный гражданин','я иностранная гражданка'],
+  '这是什么？':['что это такое'],
+  '这是水':['вот вода'],
+  '这是西瓜':['вот арбуз'],
+  '这是爸爸':['это отец','вот папа'],
+  '我想买书。':['хочу купить книгу','я хочу купить книги','хочу купить книги'],
+  '我想买水。':['хочу купить воду','хочу купить воды','я хочу купить воды'],
+  '我想买西瓜。':['хочу купить арбуз'],
+  '我想买这个。':['хочу купить это','я хочу купить это','хочу купить вот это'],
+  '我想买纸巾和水。':['хочу купить салфетки и воду','я хочу купить бумажные салфетки и воду','хочу купить бумажные салфетки и воду'],
+  '这个我不想买。':['это я не хочу покупать','не хочу это покупать','я не хочу это покупать','я не хочу покупать это'],
+  '我去超市。':['иду в супермаркет','я еду в супермаркет','еду в супермаркет','я иду в магазин'],
+  '我去洗手间。':['иду в туалет','я пойду в туалет','пойду в туалет'],
+  '我想去公园。':['хочу пойти в парк','я хочу сходить в парк','хочу сходить в парк'],
+  '你想去哪里？':['куда хочешь пойти','куда ты хочешь поехать','куда хочешь поехать'],
+  '对不起，洗手间在哪里？':['простите где туалет','извини где туалет','простите где находится туалет','извините где находится туалет'],
+  '可以给我袋子吗？':['можно пакет','можете дать мне пакет','не могли бы вы дать мне пакет','можно дать мне пакет','можно мне пакетик'],
+  '要打包吗？':['упаковать','вам с собой','с собой','вам на вынос','вам навынос','упаковать на вынос'],
+  '你做什么工作？':['какая у тебя работа','кем работаешь','чем ты занимаешься','какая у тебя профессия'],
+  '洗手间在哪里？':['где находится туалет','где уборная'],
+  '你在哪里？':['ты где','где ты находишься'],
+  '你会说中文吗？':['ты говоришь по-китайски','говоришь по-китайски','умеешь говорить по-китайски','ты умеешь говорить на китайском','ты умеешь говорить на китайском языке','ты знаешь китайский'],
+  '会一点点':['умею чуть-чуть','да чуть-чуть','да немного','чуть-чуть','немного','немного умею'],
+  '我不会说中文':['не умею говорить по-китайски','я не говорю по-китайски','не говорю по-китайски','я не умею говорить на китайском','я не умею говорить на китайском языке'],
+  '她不会说中文':['она не говорит по-китайски','она не умеет говорить на китайском','она не умеет говорить на китайском языке'],
+  '你叫什么名字？':['как зовут тебя','как твоё имя','какое у тебя имя'],
+  '她叫什么名字？':['как зовут её','как её имя','какое у неё имя'],
+  '我住在广州':['живу в Гуанчжоу'],
+  '我在超市':['я сейчас в супермаркете'],
+  '他在洗手间':['он сейчас в туалете','он в уборной'],
+  '你做什么？':['что делаешь','чем ты занимаешься'],
+  '我在家':['я сейчас дома'],
+  '我去公园，然后回家':['я пойду в парк потом домой','я иду в парк потом домой','иду в парк а потом домой','я иду в парк потом возвращаюсь домой','я иду в парк а затем возвращаюсь домой','я пойду в парк а потом вернусь домой'],
+  '我和妈妈':['мы с мамой'],
+  '我和女儿':['мы с дочерью','мы с дочкой','я и дочка','я и моя дочь'],
+  '这个美女':['эта красивая девушка','эта девушка'],
+  '那个美女':['та красивая девушка','та девушка'],
+  '他在哪里？':['он где','где он находится'],
+  '你哪里去？':['куда идёшь','ты куда идёшь','ты куда','куда ты едешь','куда едешь'],
+  '给我':['дайте мне','отдай мне','для меня','мне'],
+  '给她水':['дайте ей воды','дай ей воду','дайте ей воду','дать ей воды','дать ей воду'],
+  '你在中国做什么工作？':['кем ты в китае работаешь','кем работаешь в китае','какая у тебя работа в китае','какая у тебя профессия в китае','чем ты занимаешься в китае'],
+  '你喜欢中国吗？':['тебе китай нравится','ты любишь китай','нравится ли тебе китай','нравится тебе китай'],
+  '我妈妈在公园':['мама в парке','моя мама сейчас в парке'],
+  '星期天你想去哪里？':['куда ты в воскресенье хочешь пойти','куда в воскресенье ты хочешь пойти','в воскресенье ты куда хочешь пойти','куда хочешь пойти в воскресенье','куда ты хочешь поехать в воскресенье','куда ты хочешь сходить в воскресенье','куда ты хочешь пойти в воскресный день'],
+  '星期天我想去超市':['я хочу пойти в супермаркет в воскресенье','я в воскресенье хочу пойти в супермаркет','в воскресенье я хочу сходить в супермаркет','я хочу сходить в супермаркет в воскресенье','в воскресенье хочу пойти в супермаркет','хочу пойти в супермаркет в воскресенье'],
+};
+
+function russianAnswerKey(text){
+  return text.toLowerCase().normalize('NFC').replace(/ё/g, 'е').replace(/\u0301/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function isRussianTranslation(word, input){
+  var answer = russianAnswerKey(input);
+  if (!answer) return false;
+  var gloss = word.ru.replace(/\s*\([^)]*\)/g, '');
+  var options = [gloss, word.ru].concat(RUSSIAN_TRANSLATION_ALTERNATIVES[word.hz] || []);
+  if (word.id.startsWith('shop2-word:')) options = options.concat(gloss.split(/[,/]/));
+  return options.some(function(option){ return russianAnswerKey(option) === answer; });
+}
+
+var russianRound = null;
+
+function startRussianWriting(){
+  var words = shuffle(SHOP2_WORDS.slice()).slice(0, 5);
+  var phrases = shuffle(SHOP2_PHRASES.slice()).slice(0, 5);
+  russianRound = {cards:shuffle(words.concat(phrases)), index:0, solved:0};
+  renderRussianWriting();
+}
+
+function leaveRussianWriting(){
+  russianRound = null;
+  route();
+}
+
+function renderRussianWriting(){
+  screen = 'russian-writing';
+  app.classList.remove('full');
+  var round = russianRound;
+  var word = round.cards[round.index];
+  if (!word) {
+    app.innerHTML = '<div class="wrap"><h1>Раунд пройден</h1><div class="result"><div><b>' +
+      round.solved + ' из ' + round.cards.length + '</b><small>ответов самостоятельно</small></div></div>' +
+      '<div class="cta"><button class="btn primary" id="russian-again">Ещё раунд</button>' +
+      '<button class="btn" id="russian-back">К уроку</button></div></div>';
+    document.getElementById('russian-again').onclick = startRussianWriting;
+    document.getElementById('russian-back').onclick = leaveRussianWriting;
+    return;
+  }
+
+  app.innerHTML = '<div class="quiz russian-writing">' +
+    '<div class="hud"><button class="btn" id="russian-back">К уроку</button><div class="grow"></div>' +
+    '<span>' + (round.index + 1) + ' из ' + round.cards.length + '</span></div>' +
+    '<h1>Напиши по-русски</h1>' +
+    '<div class="qcard"><p class="hz russian-prompt" lang="zh-CN">' + esc(word.hz) + '</p></div>' +
+    '<form class="russian-form" id="russian-form">' +
+    '<div class="field"><label for="russian-input">Твой перевод</label>' +
+    '<input type="text" id="russian-input" lang="ru" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="240"></div>' +
+    '<div class="russian-actions"><button type="submit" class="btn primary" id="russian-check">Проверить</button>' +
+    '<button type="button" class="btn" id="russian-peek">Подсмотреть</button>' +
+    '<button type="button" class="btn primary" id="russian-next" hidden>Дальше</button></div>' +
+    '<p class="russian-feedback" id="russian-feedback" role="status"></p>' +
+    '</form></div>';
+
+  var field = document.getElementById('russian-input');
+  var status = document.getElementById('russian-feedback');
+  var check = document.getElementById('russian-check');
+  var peek = document.getElementById('russian-peek');
+  var next = document.getElementById('russian-next');
+  var hinted = false, done = false;
+  document.getElementById('russian-back').onclick = leaveRussianWriting;
+  document.getElementById('russian-form').onsubmit = function(event){
+    event.preventDefault();
+    if (done) return;
+    if (!field.value.trim()) {
+      status.textContent = 'Напиши перевод или нажми «Подсмотреть».';
+      field.focus();
+      return;
+    }
+    if (!isRussianTranslation(word, field.value)) {
+      field.setAttribute('aria-invalid','true');
+      status.textContent = hinted ? 'Вариант перевода — ' + word.ru :
+        'Попробуй сформулировать иначе или нажми «Подсмотреть».';
+      field.focus();
+      return;
+    }
+    done = true;
+    if (!hinted) round.solved++;
+    field.removeAttribute('aria-invalid');
+    field.readOnly = true;
+    check.hidden = peek.hidden = true;
+    next.hidden = false;
+    status.textContent = 'Верно! ' + word.ru;
+    status.classList.add('russian-correct');
+    next.focus();
+  };
+  field.oninput = function(){ field.removeAttribute('aria-invalid'); };
+  peek.onclick = function(){
+    hinted = true;
+    field.removeAttribute('aria-invalid');
+    status.textContent = 'Вариант перевода — ' + word.ru;
+    peek.hidden = true;
+    next.hidden = false;
+    field.focus();
+  };
+  next.onclick = function(){
+    round.index++;
+    renderRussianWriting();
+    document.getElementById('russian-input')?.focus();
+  };
 }
 
 /* ---------- Навигация ---------- */
