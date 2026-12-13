@@ -291,6 +291,160 @@ function markSyl(s, t){
 }
 function numToMarks(str){ return String(str).replace(/([A-Za-züÜvV:]+)([1-5])/g, function(_, s, t){ return markSyl(s, +t); }); }
 
+/* ---------- Русская запись произношения ---------- */
+const READING_TONES = ['', '\u0304', '\u0301', '\u030c', '\u0300'];
+const READING_MARKS = /[\u0304\u0301\u030c\u0300]/gu;
+// Написание слогов и исключения согласованы с таблицей Аллы.
+const READING_SYLLABLES = {
+  a:'а', ai:'ай', an:'ань', ang:'ан', ao:'ао', ba:'ба', bai:'бай',
+  ban:'бань', bang:'бан', bao:'бао', bei:'бэй', ben:'бэнь', beng:'бэн', bi:'би',
+  bian:'биэн', biao:'бяо', bie:'бе', bin:'бинь', bing:'бин', bo:'бо', bu:'бу',
+  ca:'тса', cai:'тсай', can:'тсань', cang:'тсан', cao:'тсао', ce:'тсэ', cen:'тсэнь',
+  ceng:'тсэн', cha:'ча', chai:'чай', chan:'чань', chang:'чан', chao:'чао', che:'чэ',
+  chen:'чэнь', cheng:'чэн', chi:'чы', chong:'чун', chou:'чоу', chu:'чу', chua:'чуа',
+  chuai:'чуай', chuan:'чуань', chuang:'чуан', chui:'чуэй', chun:'чунь', chuo:'чуо', ci:'тсы',
+  cong:'тсун', cou:'тсоу', cu:'тсу', cuan:'тсуань', cui:'тсуй', cun:'тсунь', cuo:'тсо',
+  da:'да', dai:'дай', dan:'дань', dang:'дан', dao:'дао', de:'дэ', dei:'дэй',
+  den:'дэнь', deng:'дэн', di:'ди', dia:'дя', dian:'диэн', diang:'дян', dianr:'диэнр',
+  diao:'дяо', die:'де', ding:'дин', diu:'дю', dong:'дун', dou:'доу', du:'ду',
+  duan:'дуань', dui:'дуй', dun:'дунь', duo:'дуо', e:'э', ei:'эй', en:'энь',
+  eng:'эн', er:'эр', fa:'фа', fan:'фань', fang:'фан', fei:'фэй', fen:'фэн',
+  feng:'фэн', fiao:'фяо', fo:'фо', fou:'фоу', fu:'фу', ga:'га', gai:'гай',
+  gan:'гань', gang:'ган', gao:'гао', ge:'гэ', gei:'гэй', gen:'гэнь', geng:'гэн',
+  gong:'гун', gou:'гоу', gu:'гу', gua:'гуа', guai:'гуай', guan:'гуань', guang:'гуан',
+  gui:'гуэй', gun:'гунь', guo:'гуо', ha:'ха', hai:'хай', han:'хань', hang:'хан',
+  hao:'хао', he:'хэ', hei:'хэй', hen:'хэн', heng:'хэн', hong:'хун', hou:'хоу',
+  hu:'ху', hua:'хуа', huai:'хуай', huan:'хуан', huang:'хуан', hui:'хуэй', hun:'хунь',
+  huo:'хуо', ji:'дзи', jia:'дзя', jian:'дзиэн', jiang:'дзян', jiao:'дзяо', jie:'дзе',
+  jin:'дзинь', jing:'дзин', jiong:'дзюн', jiu:'дзёу', ju:'дзю', juan:'дзюань', jue:'дзюэ',
+  jun:'дзюнь', ka:'кха', kai:'кхай', kan:'кхань', kang:'кхан', kao:'кхао', ke:'кхэ',
+  kei:'кхэй', ken:'кхэнь', keng:'кхэн', kong:'кхун', kou:'кхоу', ku:'кху', kua:'кхуа',
+  kuai:'кхуай', kuan:'кхуань', kuang:'кхуан', kui:'кхуй', kun:'кхунь', kuo:'кхо', la:'ла',
+  lai:'лай', lan:'лань', lang:'лан', lao:'лао', le:'лэ', lei:'лэй', leng:'лэн',
+  li:'ли', lia:'ля', lian:'лиэн', liang:'лян', liao:'ляо', lie:'ле', lin:'линь',
+  ling:'лин', liu:'лиу', lou:'лоу', lu:'лу', luo:'луо', lü:'лю', ma:'ма',
+  mai:'май', man:'мань', mang:'ман', mao:'мао', me:'мэ', mei:'мэй', men:'мэн',
+  meng:'мэн', mi:'ми', mian:'миэн', miao:'мяо', mie:'ме', min:'минь', ming:'мин',
+  miu:'мю', mo:'мо', mou:'моу', mu:'му', na:'на', nai:'най', nan:'нань',
+  nang:'нан', nao:'нао', nar:'нар', ne:'нэ', nei:'нэй', nen:'нэнь', neng:'нэн',
+  ni:'ни', nian:'ниэн', niang:'нян', niao:'няо', nie:'не', nin:'нинь', ning:'нин',
+  niu:'ниу', nong:'нун', nou:'ноу', nu:'ну', nuan:'нуань', nuo:'но', nü:'ню',
+  nüe:'нюэ', o:'о', ou:'оу', pa:'пха', pai:'пхай', pan:'пхань', pang:'пхан',
+  pao:'пхао', pei:'пхэй', pen:'пхэнь', peng:'пхэн', pi:'пхи', pian:'пхиэн', piao:'пхяо',
+  pie:'пхе', pin:'пхинь', ping:'пхин', po:'пхо', pou:'пхоу', pu:'пху', qi:'тси',
+  qia:'тся', qian:'тсиэн', qiang:'тсян', qiao:'тсяо', qie:'тсе', qin:'тсинь', qing:'тсин',
+  qiong:'тсюн', qiu:'тсю', qu:'цю', quan:'тсюань', que:'тсюэ', qun:'тсюнь', ran:'жан',
+  rang:'жан', rao:'жао', re:'жэ', ren:'жэн', reng:'жэн', ri:'жы', rong:'жун',
+  rou:'жоу', ru:'жу', ruan:'жуань', rui:'жуй', run:'жунь', ruo:'жо', sa:'са',
+  sai:'сай', san:'сань', sang:'сан', sao:'сао', se:'сэ', sen:'сэнь', seng:'сэн',
+  sha:'ша', shai:'шай', shan:'шань', shang:'шан', shao:'шао', she:'шэ', shei:'шэй',
+  shen:'шэн', sheng:'шэн', shi:'шы', shou:'шоу', shu:'шу', shua:'шуа', shuai:'шуай',
+  shuan:'шуань', shuang:'шуан', shui:'шуэй', shun:'шунь', shuo:'шуо', si:'сы', song:'сун',
+  sou:'соу', su:'су', suan:'суань', sui:'суэй', sun:'сунь', suo:'со', ta:'тха',
+  tai:'тхай', tan:'тхань', tang:'тхан', tao:'тхао', te:'тхэ', tei:'тхэй', teng:'тхэн',
+  ti:'тхи', tian:'тхиэн', tiao:'тхяо', tie:'тхе', ting:'тхин', tong:'тхун', tou:'тхоу',
+  tu:'тху', tuan:'тхуань', tui:'тхуй', tun:'тхунь', tuo:'тхо', wa:'ва', wai:'вай',
+  wan:'вань', wang:'ван', wei:'вэй', wen:'вэн', weng:'вэн', wo:'во', wu:'у',
+  xi:'си', xia:'ся', xian:'сиэн', xiang:'сян', xiao:'сяо', xie:'се', xin:'син',
+  xing:'син', xiong:'сюн', xiu:'сю', xu:'сю', xuan:'сюань', xue:'сюэ', xun:'сюнь',
+  ya:'я', yai:'яй', yan:'иэн', yang:'ян', yao:'яо', ye:'е', yi:'и',
+  yin:'инь', ying:'ин', yo:'ё', yong:'юн', you:'йоу', yu:'ю', yuan:'юань',
+  yue:'юэ', yun:'юнь', za:'дза', zai:'дзай', zan:'дзань', zang:'дзан', zao:'дзао',
+  ze:'дзэ', zei:'дзэй', zen:'дзэн', zeng:'дзэн', zha:'джа', zhai:'джай', zhan:'джань',
+  zhang:'джан', zhao:'джао', zhe:'джэ', zhen:'джэнь', zheng:'джэн', zher:'джэр', zhi:'чжы',
+  zhong:'джун', zhou:'джоу', zhu:'джу', zhua:'джуа', zhuai:'джуай', zhuan:'джуань', zhuang:'джуан',
+  zhui:'джуй', zhun:'джунь', zhuo:'джуо', zi:'дзы', zong:'дзун', zou:'дзоу', zu:'дзу',
+  zuan:'дзуань', zui:'дзуй', zun:'дзунь', zuo:'дзуо',
+};
+const READING_WORDS = {
+  xingqi:['син','ти'], xingqitian:['син','ти ','тхиэн'],
+  zhege:['джэй','гэ'], neige:['нэй','гэ'], shenme:['шэн','ма'],
+  keyi:['кхэй','и'], wairen:['вай',' жэн'],
+  waiguoren:['вай','гуо ','жэн'], zhongguo:['джун ','гуо'], zhijin:['чжы','дзинь'],
+  ranhou:['жан ','хоу'], xishoujian:['си ','шоу ','дзиэн'],
+  yidiandian:['и ','диэн ','диэн'], mosike:['мо','сы','кхэ'],
+  eluosi:['э ','луо ','сы'], meinü:['мей','ню'], weixin:['вэй','син'],
+};
+
+function splitReadingWord(word){
+  const letters = Array.from(word);
+  const paths = [[]];
+  for (let end = 1; end <= letters.length; end++) {
+    for (let start = Math.max(0, end-7); start < end; start++) {
+      if (!paths[start]) continue;
+      const piece = letters.slice(start, end).join('').normalize('NFD');
+      const syllable = piece.replace(READING_MARKS, '').normalize('NFC');
+      const accents = piece.match(READING_MARKS) || [];
+      if (!Object.hasOwn(READING_SYLLABLES, syllable) || accents.length > 1) continue;
+      if (!paths[end] || paths[end].length > paths[start].length + 1) {
+        paths[end] = paths[start].concat({syllable, tone:READING_TONES.indexOf(accents[0] || '')});
+      }
+    }
+  }
+  return paths[letters.length];
+}
+
+function addReadingTone(part){
+  const {russian, tone, syllable} = part;
+  if (!tone) return russian;
+  const vowels = Array.from(russian.matchAll(/[аеёиоуыэюя]/gu));
+  const chosen = vowels.find(match => /[ая]/u.test(match[0]))
+    || vowels.find(match => /[еэ]/u.test(match[0]))
+    || (/^(liu|niu|jiu)$/u.test(syllable) ? vowels.at(-1) : vowels.find(match => match[0] === 'о'))
+    || vowels.at(-1);
+  if (!chosen) return russian;
+  const after = chosen.index + 1;
+  return russian.slice(0, after) + READING_TONES[tone] + russian.slice(after);
+}
+
+function russianPronunciation(word){
+  const raw = String(word.py || '').trim();
+  const text = numToMarks(raw).toLowerCase().normalize('NFC');
+  const groups = [];
+  const entries = [];
+  const pieces = text.match(/[\p{Script=Latin}\p{M}’']+|[^\p{Script=Latin}\p{M}’']+/gu) || [];
+  for (const piece of pieces) {
+    if (!/^\p{Script=Latin}/u.test(piece)) {
+      groups.push(piece);
+      continue;
+    }
+    const chunks = piece.split(/['’]/u).map(splitReadingWord);
+    if (chunks.some(chunk => !chunk)) {
+      groups.push(piece);
+      continue;
+    }
+    const parts = chunks.flat();
+    const key = parts.map(part => part.syllable).join('');
+    const override = Object.hasOwn(READING_WORDS, key) ? READING_WORDS[key] : null;
+    parts.forEach((part, index) => {
+      const next = parts[index + 1];
+      const reading = part.syllable === 'qi' && part.tone === 1 ? 'ти' : READING_SYLLABLES[part.syllable];
+      const eleven = part.syllable === 'shi' && next?.syllable === 'yi' && next.tone === 1;
+      part.russian = (override?.[index] || reading) + (eleven ? ' ' : '');
+    });
+    groups.push(parts);
+    entries.push(...parts);
+  }
+  // When the syllables match the text, show 一 as pronounced before 百 and 块.
+  const hanzi = String(word.hz || '');
+  const characters = hanzi.match(/\p{Script=Han}/gu) || [];
+  const matched = characters.filter((ch, index) => ch !== '儿' || index === 0 || /[女儿]/u.test(characters[index-1]));
+  if (entries.length === matched.length) {
+    entries.forEach((part, index) => {
+      if (matched[index] === '一' && /[百块]/u.test(matched[index + 1] || '') && part.tone === 1) {
+        part.tone = entries[index + 1].tone === 4 ? 2 : 4;
+      }
+    });
+  }
+  const result = groups.map(group => typeof group === 'string' ? group : group.map(addReadingTone).join('')).join('');
+  const last = {'？':'?', '。':'.', '！':'!'}[hanzi.at(-1)];
+  return last && !result.endsWith(last) ? result + last : result;
+}
+
+function readingReveal(word){
+  return '<span class="hz" lang="zh-CN">'+esc(word.hz)+'</span><br><span class="py">'+esc(russianPronunciation(word))+'</span>';
+}
+
 /* ---------- Числа по-китайски ---------- */
 var DIG = '零一二三四五六七八九';
 var DPY = ['líng','yī','èr','sān','sì','wǔ','liù','qī','bā','jiǔ'];
@@ -411,6 +565,9 @@ var SHOP2_PHRASES = lessonWords('shop2-phrase', [
   ['他在哪里？','tā zài nǎlǐ','Где он?'],
   ['你哪里去？','nǐ nǎlǐ qù','Куда ты идёшь?'],
   ['给我','gěi wǒ','Дай мне.'],
+  ['给我水','gěi wǒ shuǐ','Дай мне воды.'],
+  ['这个给我','zhège gěi wǒ','Дай мне вот это.'],
+  ['那个给我','nàge gěi wǒ','Дай мне вон то.'],
   ['给她水','gěi tā shuǐ','Дай ей воды.'],
   ['你在中国做什么工作？','nǐ zài Zhōngguó zuò shénme gōngzuò','Кем ты работаешь в Китае?'],
   ['你喜欢中国吗？','nǐ xǐhuan Zhōngguó ma','Тебе нравится Китай?'],
@@ -457,7 +614,6 @@ function poolFor(source){
   return arr.filter(function(w){ if (!w.hz || !w.py || seen[w.hz]) return false; seen[w.hz] = 1; return true; });
 }
 var PAIR_KINDS = {'py-img':['py','img'], 'hz-img':['hz','img'], 'py-hz':['py','hz'], 'hz-ru':['hz','ru']};
-var PAIR_NAMES = {'py-img':'пиньинь + картинка', 'hz-img':'иероглифы + картинка', 'py-hz':'пиньинь + иероглифы'};
 function typeFor(w, mode){
   if (mode !== 'auto') return mode;
   if (!hasImg(w)) return 'py-hz';
@@ -587,7 +743,8 @@ function buildRound(){
   var used = {}, items = [];
   function tryAdd(w, isNew){
     if (items.length >= PAIRS) return false;
-    var keys = ['id:'+w.id, 'py:'+normPy(w.py), 'hz:'+w.hz]; if (w.emoji) keys.push('em:'+w.emoji); if (w.num) keys.push('num:'+w.num+(w.unit||''));
+    var keys = ['id:'+w.id, 'py:'+normPy(w.py), 'hz:'+w.hz, 'reading:'+normPy(russianPronunciation(w).normalize('NFC'))];
+    if (w.emoji) keys.push('em:'+w.emoji); if (w.num) keys.push('num:'+w.num+(w.unit||''));
     if (mode === 'hz-ru') keys.push('ru:'+w.ru);
     if (keys.some(function(k){ return used[k]; })) return false;
     keys.forEach(function(k){ used[k] = 1; });
@@ -616,7 +773,11 @@ function startGame(){
 function cardHtml(c, i){
   var w = c.w, inner, label;
   if (c.kind === 'hz') { inner = '<span class="face hz" style="--len:'+Math.max(1, Array.from(w.hz).length)+'">'+esc(w.hz)+'</span>'; label = w.hz; }
-  else if (c.kind === 'py') { inner = '<span class="face py" style="--len:'+Math.max(4, w.py.length)+'">'+esc(w.py)+'</span>'; label = w.py; }
+  else if (c.kind === 'py') {
+    label = russianPronunciation(w);
+    var length = label.replace(READING_MARKS, '').length;
+    inner = '<span class="face py" style="--len:'+Math.max(4, length)+'">'+esc(label)+'</span>';
+  }
   else if (c.kind === 'ru') { inner = '<span class="face ru">'+esc(w.ru)+'</span>'; label = w.ru; }
   else { inner = picHtml(w); label = 'картинка'; }
   return '<button class="card" data-i="'+i+'" aria-label="'+esc(label)+'" aria-pressed="false">'+inner+'</button>';
@@ -729,7 +890,7 @@ function renderEnd(){
     var w = it.w;
     var chip = r.erred[w.id] ? '<span class="chip bad">была ошибка</span>' : it.justMastered ? '<span class="chip ok">выучено</span>' : it.levelUp ? '<span class="chip">дальше с иероглифами</span>' : it.isNew ? '<span class="chip">новое</span>' : '';
     return '<div class="row"><div class="thumb">'+(hasImg(w) ? picHtml(w) : '<span class="hz" style="font-size:20px">'+esc(Array.from(w.hz)[0])+'</span>')+'</div>'+
-      '<div class="t"><span class="hz">'+esc(w.hz)+'</span><span><span class="py">'+esc(w.py)+'</span>'+(w.ru ? ', '+esc(w.ru) : '')+'</span></div>'+chip+
+      '<div class="t"><span class="hz">'+esc(w.hz)+'</span><span><span class="py">'+esc(russianPronunciation(w))+'</span>'+(w.ru ? ', '+esc(w.ru) : '')+'</span></div>'+chip+
       (window.speechSynthesis ? '<button class="btn play" data-say="'+esc(w.hz)+'" aria-label="Послушать '+esc(w.hz)+'">▶</button>' : '')+'</div>';
   }).join('');
   app.innerHTML = '<div class="wrap">'+
@@ -763,8 +924,8 @@ function renderStart(emptyWarn){
   }
   app.innerHTML = '<div class="wrap">'+
     '<div class="topbar"><div class="brand"><span class="seal">对</span>Китайские пары</div><button class="btn" id="s-words">Мои слова</button></div>'+
-    '<div class="hero"><div><h1>Найдите пары</h1><p>Нажмите на две карточки, которые означают одно и то же: пиньинь, иероглифы или картинку.</p></div>'+
-      '<div class="fan" aria-hidden="true"><span>📺</span><span class="py">kàn</span><span class="hz">看</span></div></div>'+
+    '<div class="hero"><div><h1>Найдите пары</h1><p>Соедините две карточки одного слова: русскую запись произношения, иероглифы или картинку.</p></div>'+
+      '<div class="fan" aria-hidden="true"><span>📺</span><span class="py">'+esc(russianPronunciation({hz:'看',py:'kàn'}))+'</span><span class="hz">看</span></div></div>'+
     '<div class="group" role="radiogroup" aria-label="Набор слов"><div class="label">Набор слов</div><div class="choices">'+
       choice('source','hsk1','HSK 1, набор 1', countWords(HSK_PARTS.hsk1.length) + ', выучено ' + countMastered(HSK_PARTS.hsk1), s.source==='hsk1')+
       choice('source','hsk2','HSK 1, набор 2', countWords(HSK_PARTS.hsk2.length) + ', выучено ' + countMastered(HSK_PARTS.hsk2), s.source==='hsk2')+
@@ -774,9 +935,9 @@ function renderStart(emptyWarn){
     '</div></div>'+
     '<div class="group" role="radiogroup" aria-label="Тип пар"><div class="label">Тип пар</div><div class="choices">'+
       choice('mode','auto','Авто','сложность растёт по каждому слову', s.mode==='auto')+
-      choice('mode','py-img','Пиньинь + картинка','только слова с картинками', s.mode==='py-img')+
+      choice('mode','py-img','Произношение + картинка','только слова с картинками', s.mode==='py-img')+
       choice('mode','hz-img','Иероглифы + картинка','только слова с картинками', s.mode==='hz-img')+
-      choice('mode','py-hz','Пиньинь + иероглифы','все слова набора', s.mode==='py-hz')+
+      choice('mode','py-hz','Произношение + иероглифы','все слова набора', s.mode==='py-hz')+
     '</div></div>'+
     warn+
     '<p class="note">Новые слова добавляются по два, когда прошлые собраны без ошибок два раунда подряд.</p>'+
@@ -825,7 +986,7 @@ function renderEditor(){
     return '<div class="row">'+
       '<input type="checkbox" class="check" id="c-'+esc(w.id)+'" data-id="'+esc(w.id)+'" '+(ed.sel[w.id]?'checked':'')+' aria-label="Выбрать '+esc(w.hz)+'">'+
       '<div class="thumb">'+(hasImg(w) ? picHtml(w) : '')+'</div>'+
-      '<label class="t" for="c-'+esc(w.id)+'"><span class="hz">'+esc(w.hz)+'</span><span><span class="py">'+esc(w.py)+'</span>'+(w.ru ? ', '+esc(w.ru) : '')+'</span></label>'+
+      '<label class="t" for="c-'+esc(w.id)+'"><span class="hz">'+esc(w.hz)+'</span><span><span class="py">'+esc(russianPronunciation(w))+'</span>'+(w.ru ? ', '+esc(w.ru) : '')+'</span></label>'+
       '<div class="acts"><button class="btn" data-edit="'+esc(w.id)+'">Изменить</button><button class="btn danger'+(armed?' armed':'')+'" data-del="'+esc(w.id)+'">'+(armed?'Точно удалить?':'Удалить')+'</button></div>'+
     '</div>';
   }).join('');
@@ -841,7 +1002,7 @@ function renderEditor(){
     '<form class="panel" id="w-form" novalidate>'+
       '<h3 style="font-size:17px">'+(editing ? 'Изменить карточку' : 'Новая карточка')+'</h3>'+
       '<div class="field"><label for="w-hz">Иероглифы</label><input type="text" class="hz" id="w-hz" value="'+esc(f.hz)+'" placeholder="看电视" autocomplete="off"><div class="autoline" id="w-auto"></div></div>'+
-      '<div class="field"><label for="w-py">Пиньинь с тонами</label><input type="text" class="py" id="w-py" value="'+esc(f.py)+'" placeholder="kàn diànshì" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Подставится сам, как только вы напишете иероглифы. Можно и вручную, цифрами: kan4 dian4shi4.</small></div>'+
+      '<div class="field"><label for="w-py">Пиньинь для карточки</label><input type="text" class="py" id="w-py" value="'+esc(f.py)+'" placeholder="kàn diànshì" autocomplete="off" autocapitalize="off" spellcheck="false"><small>Можно вводить тоны цифрами, например kan4 dian4shi4.</small><small id="w-reading" hidden></small></div>'+
       '<div class="field"><label for="w-ru">Перевод на русский</label><input type="text" id="w-ru" value="'+esc(f.ru)+'" placeholder="смотреть телевизор" autocomplete="off"><small>На игровом поле перевод не показывается.</small></div>'+
       '<div class="field"><span style="font-size:14px;font-weight:600">Картинка</span><div class="imgpick" id="w-pic"></div><div class="autoline" id="w-picnote"></div></div>'+
       '<div class="formacts"><button type="submit" class="btn primary">'+(editing ? 'Сохранить' : 'Добавить карточку')+'</button>'+(editing ? '<button type="button" class="btn" id="w-cancel">Отмена</button>' : '')+'</div>'+
@@ -854,10 +1015,17 @@ function renderEditor(){
   '</div>';
   bindEditor();
 }
+function updateEditorReading(){
+  var preview = document.getElementById('w-reading');
+  var word = {hz:document.getElementById('w-hz').value.trim(),py:document.getElementById('w-py').value.trim()};
+  preview.hidden = !word.py;
+  preview.textContent = word.py ? 'В игре: '+russianPronunciation(word) : '';
+}
 function bindEditor(){
   document.getElementById('w-back').onclick = function(){ resetForm(); route(); };
   var py = document.getElementById('w-py');
-  py.addEventListener('blur', function(){ if (/[1-5]/.test(py.value)) py.value = numToMarks(py.value); });
+  py.addEventListener('input', updateEditorReading);
+  py.addEventListener('blur', function(){ if (/[1-5]/.test(py.value)) py.value = numToMarks(py.value); updateEditorReading(); });
   renderPic();
   var hzIn = document.getElementById('w-hz');
   hzIn.addEventListener('input', readHzLater);
@@ -882,6 +1050,7 @@ function bindEditor(){
     renderEditor();
   });
   if (ed.draft) { ['hz','py','ru'].forEach(function(k){ document.getElementById('w-'+k).value = ed.draft[k]; }); ed.draft = null; }
+  updateEditorReading();
   app.querySelectorAll('.check').forEach(function(c){ c.onchange = function(){ ed.sel[c.dataset.id] = c.checked; keepForm(); renderEditor(); }; });
   app.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick = function(){ var w = st.words.find(function(x){ return x.id === b.dataset.edit; }); resetForm(); ed.editId = w.id; ed.img = w.img || ''; ed.emoji = w.emoji || ''; ed.auto = {py:w.py, ru:w.ru}; renderEditor(); window.scrollTo({top:0, behavior:'smooth'}); }; });
   app.querySelectorAll('[data-del]').forEach(function(b){ b.onclick = function(){
@@ -969,6 +1138,7 @@ function makePinyin(hz){
 function autoFill(){
   var hzEl = document.getElementById('w-hz'); if (!hzEl) return;
   var hz = hzEl.value.trim();
+  updateEditorReading();
   var pyEl = document.getElementById('w-py'), ruEl = document.getElementById('w-ru');
   if (!hz) { ed.autoState = ''; setAutoLine(); return; }
   if (!CJK.test(hz)) { ed.autoState = 'В это поле пишутся иероглифы, например 迟到. Перевод на русский - в поле ниже.'; setAutoLine(); return; }
@@ -976,6 +1146,7 @@ function autoFill(){
   var py = makePinyin(hz);
   if (!py) { ed.autoState = 'Пиньинь не подставился, впишите его вручную.'; setAutoLine(); return; }
   if (!pyEl.value.trim() || pyEl.value === prev.py) pyEl.value = py;
+  updateEditorReading();
   var known = KNOWN[hz], ru = known ? known.ru : '';
   if (ru && (!ruEl.value.trim() || ruEl.value === prev.ru)) ruEl.value = ru;
   if (known && !ed.img && !ed.emoji) { ed.img = known.img || ''; ed.emoji = known.emoji || ''; renderPic(); }
@@ -1088,8 +1259,8 @@ function toast(msg){
 /* ---------- Урок «Магазин и числа» ---------- */
 var LESSONS = {
   shop: {title:'Магазин и числа', items:[
-    {kind:'pairs', src:'nums', title:'Числа 0-999', sub:'Сначала пиньинь и число, потом понемногу иероглифы'},
-    {kind:'pairs', src:'floors', title:'Этажи', sub:'3 этаж, sān lóu, 三楼'},
+    {kind:'pairs', src:'nums', title:'Числа 0-999', sub:'Сначала произношение и число, потом понемногу иероглифы'},
+    {kind:'pairs', src:'floors', title:'Этажи', sub:'3 этаж, '+russianPronunciation({hz:'三楼',py:'sān lóu'})+', 三楼'},
     {kind:'pairs', src:'shop', title:'Слова урока', sub:'多少钱, 这个, 那个, 几个, 要, 不要, 付钱, 美女, 等一下 и местоимения'},
     {kind:'lesson', id:'shop-2', title:'Слова урока 2', sub:'Покупки, короткие фразы, дни недели и месяцы с озвучкой'},
     {kind:'quiz', q:'listen-num', title:'На слух: число', sub:'Прозвучит число, выберите его'},
@@ -1156,7 +1327,7 @@ function renderVocabulary(item){
   var pairs = item.practice === 'pairs';
   var rows = POOLS[item.src].map(function(w, index){
     return '<div class="row"><div class="t"><span class="hz" lang="zh-CN">'+esc(w.hz)+'</span>'+
-      '<span class="py">'+esc(w.py)+'</span><span>'+esc(w.ru)+'</span></div>'+
+      '<span class="py">'+esc(russianPronunciation(w))+'</span><span>'+esc(w.ru)+'</span></div>'+
       '<button class="btn play" data-word="'+index+'" aria-label="Послушать '+esc(w.hz)+'">▶</button></div>';
   }).join('');
   app.innerHTML = '<div class="wrap">'+
@@ -1181,7 +1352,7 @@ function renderDateIntro(item){
   app.classList.remove('full');
   var examples = [calendarDate(4, 1), calendarDate(4, 10)];
   var rows = examples.map(function(date, index){
-    var reading = date.py + (index === 0 ? ' · сы юэ и хао' : '');
+    var reading = russianPronunciation(date);
     return '<div class="row"><div class="t"><span class="hz" lang="zh-CN">'+esc(date.hz)+'</span>'+
       '<span class="py">'+esc(reading)+'</span><span>'+esc(date.ru)+'</span></div>'+
       '<button class="btn play" data-example="'+index+'" aria-label="Послушать '+esc(date.hz)+'">▶</button></div>';
@@ -1193,7 +1364,7 @@ function renderDateIntro(item){
       '<div>Сначала год, потом месяц, потом число.</div>'+
       '<div>Если год понятен, достаточно двух частей.</div>'+
       '<div><strong>Месяц <span class="hz" lang="zh-CN">月</span> + число <span class="hz" lang="zh-CN">号</span></strong></div>'+
-      '<div><span class="hz" lang="zh-CN">号</span> (hào, «хао») обозначает число месяца.</div>'+
+      '<div><span class="hz" lang="zh-CN">号</span> («'+esc(russianPronunciation({hz:'号',py:'hào'}))+'») обозначает число месяца.</div>'+
     '</div>'+
     '<div class="list vocab-list">'+rows+'</div>'+
     '<p class="note">В 四月一号 буквально «четвёртый месяц, первое число». В игре послушайте дату и выберите один из четырёх ответов.</p>'+
@@ -1238,20 +1409,20 @@ function makeQuestion(kind){
   if (kind === 'listen-num' || kind === 'read-num') {
     var n = pickNum(), x = numInfo(n);
     q.answer = n; q.opts = shuffle([n].concat(distractors(n, 0, 999)));
-    q.speech = x.hz; q.reveal = '<span class="hz">'+x.hz+'</span><br><span class="py">'+x.py+'</span>';
+    q.speech = x.hz; q.reveal = readingReveal(x);
     if (kind === 'listen-num') { q.ask = 'Какое число прозвучало?'; q.label = function(v){ return String(v); }; q.listen = true; }
     else { q.ask = 'Как это число пишется иероглифами?'; q.big = String(n); q.label = function(v){ return numInfo(v).hz; }; q.hzOpts = true; }
   } else if (kind === 'listen-price') {
     var p = pickNum('price'), px = numInfo(p, true), pre = Math.random() < .35, qian = Math.random() < .65;
     q.answer = p; q.opts = shuffle([p].concat(distractors(p, 1, 999)));
     q.speech = (pre ? '这个' : '') + px.hz + '块' + (qian ? '钱' : '');
-    q.reveal = '<span class="hz">'+q.speech+'</span><br><span class="py">'+(pre ? 'zhège ' : '')+px.py+' kuài'+(qian ? ' qián' : '')+'</span>';
+    q.reveal = readingReveal({hz:q.speech,py:(pre ? 'zhège ' : '')+px.py+' kuài'+(qian ? ' qián' : '')});
     q.ask = 'Продавец называет цену. Сколько это стоит?'; q.label = function(v){ return '¥' + v; }; q.listen = true;
   } else {
     var f = pickNum('floor'), fx = under100(f);
     q.answer = f; q.opts = shuffle([f].concat(distractors(f, 1, 40)));
     q.speech = '我住' + fx.hz + '楼';
-    q.reveal = '<span class="hz">'+q.speech+'</span><br><span class="py">wǒ zhù '+fx.py+' lóu</span>';
+    q.reveal = readingReveal({hz:q.speech,py:'wǒ zhù '+fx.py+' lóu'});
     q.ask = '<span class="hz">你住几楼？</span><br>На каком этаже она живёт?'; q.label = function(v){ return v + ' этаж'; }; q.listen = true;
   }
   return q;
@@ -1264,7 +1435,7 @@ function makeListeningQuestion(word, distractors, ask){
     label:function(index){ return choices[index].ru; },
     ask:ask,
     speech:word.hz,
-    reveal:'<span class="hz" lang="zh-CN">'+esc(word.hz)+'</span><br><span class="py">'+esc(word.py)+'</span>',
+    reveal:readingReveal(word),
     listen:true,
     textOpts:true
   };
@@ -1415,6 +1586,9 @@ var RUSSIAN_TRANSLATION_ALTERNATIVES = {
   '他在哪里？':['он где','где он находится'],
   '你哪里去？':['куда идёшь','ты куда идёшь','ты куда','куда ты едешь','куда едешь'],
   '给我':['дайте мне','отдай мне','для меня','мне'],
+  '给我水':['дай мне воду','дайте мне воды','дайте мне воду','дай воды','дай воду','дайте воды','дайте воду'],
+  '这个给我':['дай мне это','дай это мне','вот это дай мне','это дай мне','дайте мне вот это','дайте мне это','дайте это мне'],
+  '那个给我':['дай мне то','дай то мне','вон то дай мне','то дай мне','дайте мне вон то','дайте мне то','дайте то мне'],
   '给她水':['дайте ей воды','дай ей воду','дайте ей воду','дать ей воды','дать ей воду'],
   '你在中国做什么工作？':['кем ты в китае работаешь','кем работаешь в китае','какая у тебя работа в китае','какая у тебя профессия в китае','чем ты занимаешься в китае'],
   '你喜欢中国吗？':['тебе китай нравится','ты любишь китай','нравится ли тебе китай','нравится тебе китай'],
