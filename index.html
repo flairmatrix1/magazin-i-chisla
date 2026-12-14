@@ -106,6 +106,10 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0
 .russian-writing input[aria-invalid=true]{border-color:var(--bad)}
 .russian-feedback{margin:0;min-height:1.45em;color:var(--muted)}
 .russian-feedback.russian-correct{color:var(--ok);font-weight:650}
+.russian-feedback{white-space:pre-line}
+.sentence-board{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sentence-built{min-height:60px;padding:8px;border:1px dashed var(--line);border-radius:12px}
+.sentence-tile{font-size:22px}
 /* урок */
 .acts-grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
 .act{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px 16px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);min-height:84px}
@@ -365,6 +369,11 @@ const READING_WORDS = {
   yidiandian:['и ','диэн ','диэн'], mosike:['мо','сы','кхэ'],
   eluosi:['э ','луо ','сы'], meinü:['мей','ню'], weixin:['вэй','син'],
 };
+const LESSON3_READINGS = {
+  ala:['А','лла'], zhongwen:['джун ','вен'], eyu:['э ','ю'],
+  laizi:['лай ','дзы'], yanyuan:['йэн ','юан'],
+  zhongguoren:['джун ','гуо ','жэн'], eluosiren:['э ','луо ','сы ','жэн'],
+};
 
 function splitReadingWord(word){
   const letters = Array.from(word);
@@ -387,9 +396,9 @@ function splitReadingWord(word){
 function addReadingTone(part){
   const {russian, tone, syllable} = part;
   if (!tone) return russian;
-  const vowels = Array.from(russian.matchAll(/[аеёиоуыэюя]/gu));
-  const chosen = vowels.find(match => /[ая]/u.test(match[0]))
-    || vowels.find(match => /[еэ]/u.test(match[0]))
+  const vowels = Array.from(russian.matchAll(/[аеёиоуыэюя]/giu));
+  const chosen = vowels.find(match => /[ая]/iu.test(match[0]))
+    || vowels.find(match => /[еэ]/iu.test(match[0]))
     || (/^(liu|niu|jiu)$/u.test(syllable) ? vowels.at(-1) : vowels.find(match => match[0] === 'о'))
     || vowels.at(-1);
   if (!chosen) return russian;
@@ -415,7 +424,9 @@ function russianPronunciation(word){
     }
     const parts = chunks.flat();
     const key = parts.map(part => part.syllable).join('');
-    const override = Object.hasOwn(READING_WORDS, key) ? READING_WORDS[key] : null;
+    const readings = word.id?.startsWith('shop3-') && Object.hasOwn(LESSON3_READINGS, key)
+      ? LESSON3_READINGS : READING_WORDS;
+    const override = Object.hasOwn(readings, key) ? readings[key] : null;
     parts.forEach((part, index) => {
       const next = parts[index + 1];
       const reading = part.syllable === 'qi' && part.tone === 1 ? 'ти' : READING_SYLLABLES[part.syllable];
@@ -575,6 +586,55 @@ var SHOP2_PHRASES = lessonWords('shop2-phrase', [
   ['星期天你想去哪里？','xīngqītiān nǐ xiǎng qù nǎlǐ','Куда ты хочешь пойти в воскресенье?'],
   ['星期天我想去超市','xīngqītiān wǒ xiǎng qù chāoshì','В воскресенье я хочу пойти в супермаркет.']
 ]);
+var SHOP3_WORDS = lessonWords('shop3-word', [
+  ['会','huì','уметь (о навыках)'], ['说','shuō','говорить'], ['中文','Zhōngwén','китайский язык'],
+  ['俄语','Éyǔ','русский язык'], ['一点','yìdiǎn','немного'], ['一点点','yìdiǎndiǎn','совсем чуть-чуть'],
+  ['名字','míngzi','имя'], ['叫','jiào','звать, зваться'], ['阿拉','Ālā','Алла'],
+  ['多','duō','много, насколько (в вопросах)'], ['大','dà','большой'], ['岁','suì','лет (о возрасте)'], ['六十','liùshí','шестьдесят'],
+  ['哪里','nǎlǐ','где, куда'], ['来自','láizì','быть родом из'],
+  ['俄罗斯','Éluósī','Россия'], ['莫斯科','Mòsīkē','Москва'], ['俄罗斯人','Éluósīrén','русский / русская'],
+  ['中国','Zhōngguó','Китай'], ['中国人','Zhōngguórén','китаец / китаянка'], ['演员','yǎnyuán','актёр / актриса'],
+  ['工作','gōngzuò','работа'], ['喜欢','xǐhuan','нравиться, любить'], ['很','hěn','очень'],
+  ['要','yào','хотеть, нужно'], ['辣','là','острый (о еде)'], ['慢','màn','медленно'],
+  ['想','xiǎng','хотеть'], ['喝','hē','пить'], ['水','shuǐ','вода']
+]);
+var SHOP3_PHRASES = lessonWords('shop3-phrase', [
+  ['你会说中文吗？','nǐ huì shuō Zhōngwén ma','Ты умеешь говорить по-китайски?'],
+  ['会一点点。','huì yìdiǎndiǎn','Умею чуть-чуть.'],
+  ['你叫什么名字？','nǐ jiào shénme míngzi','Как тебя зовут?'],
+  ['我叫阿拉。','wǒ jiào Ālā','Меня зовут Алла.'],
+  ['你多大？','nǐ duōdà','Сколько тебе лет?'],
+  ['我六十岁。','wǒ liùshí suì','Мне 60 лет.'],
+  ['你是哪里人？','nǐ shì nǎlǐ rén','Ты откуда?'],
+  ['我是俄罗斯人。','wǒ shì Éluósīrén','Я русская.'],
+  ['哦，你来自俄罗斯哪里？','ò, nǐ láizì Éluósī nǎlǐ','О, а из какой части России ты родом?'],
+  ['我来自莫斯科。','wǒ láizì Mòsīkē','Я родом из Москвы.'],
+  ['你的中文很好！','nǐ de Zhōngwén hěn hǎo','У тебя хороший китайский!'],
+  ['你在中国做什么工作？','nǐ zài Zhōngguó zuò shénme gōngzuò','Кем ты работаешь в Китае?'],
+  ['我是演员。','wǒ shì yǎnyuán','Я актриса.'],
+  ['你喜欢中国吗？','nǐ xǐhuan Zhōngguó ma','Тебе нравится Китай?'],
+  ['很喜欢！','hěn xǐhuan','Очень нравится!'],
+  ['我会说一点点中文。','wǒ huì shuō yìdiǎndiǎn Zhōngwén','Я немного говорю по-китайски.'],
+  ['你来自俄罗斯哪里？','nǐ láizì Éluósī nǎlǐ','Из какой части России ты родом?'],
+  ['我喜欢你。','wǒ xǐhuan nǐ','Ты мне нравишься.'],
+  ['我不会说中文。','wǒ bú huì shuō Zhōngwén','Я не умею говорить по-китайски.'],
+  ['要多辣？','yào duō là','Насколько острым сделать?'],
+  ['要辣吗？','yào là ma','Сделать острым?'],
+  ['你说慢一点。','nǐ shuō màn yìdiǎn','Говори чуть медленнее.'],
+  ['我想喝一点点水。','wǒ xiǎng hē yìdiǎndiǎn shuǐ','Я хочу выпить совсем немного воды.'],
+  ['我是中国人。','wǒ shì Zhōngguórén','Я китаянка.'],
+  ['我想喝一点水。','wǒ xiǎng hē yìdiǎn shuǐ','Я хочу выпить немного воды.']
+]);
+var SHOP3_DIALOGUE = [
+  ['你会说中文吗？','会一点点。'],
+  ['你叫什么名字？','我叫阿拉。'],
+  ['你多大？','我六十岁。'],
+  ['你是哪里人？','我是俄罗斯人。'],
+  ['哦，你来自俄罗斯哪里？','我来自莫斯科。'],
+  ['你的中文很好！','你在中国做什么工作？','我是演员。'],
+  ['你喜欢中国吗？','很喜欢！']
+];
+var SHOP3_PHRASE_BY_TEXT = new Map(SHOP3_PHRASES.map(function(word){ return [word.hz, word]; }));
 var WEEKDAYS = lessonWords('shop2-weekday', [
   ['星期一','xīngqī yī','понедельник'], ['星期二','xīngqī èr','вторник'],
   ['星期三','xīngqī sān','среда'], ['星期四','xīngqī sì','четверг'],
@@ -598,7 +658,8 @@ var DATES = MONTH_LENGTHS.reduce(function(dates, days, index){
   return dates;
 }, []);
 var POOLS = {nums:NUMS, floors:FLOORS, shop:SHOP, 'shop2-words':SHOP2_WORDS,
-  'shop2-phrases':SHOP2_PHRASES, weekdays:WEEKDAYS, months:MONTHS};
+  'shop2-phrases':SHOP2_PHRASES, 'shop3-words':SHOP3_WORDS, 'shop3-phrases':SHOP3_PHRASES,
+  weekdays:WEEKDAYS, months:MONTHS};
 
 /* ---------- Наборы слов ---------- */
 function poolFor(source){
@@ -714,7 +775,7 @@ var round = null;
 var lessonSource = null; /* какой набор урока сейчас играется */
 function currentSource(){ return lessonSource || (sharedId ? 'shared' : st.settings.source); }
 function currentMode(){
-  if (lessonSource === 'shop2-words') return 'hz-ru';
+  if (lessonSource === 'shop2-words' || lessonSource === 'shop3-words') return 'hz-ru';
   return (lessonSource || sharedId) ? 'auto' : st.settings.mode;
 }
 function eligible(){
@@ -1263,6 +1324,7 @@ var LESSONS = {
     {kind:'pairs', src:'floors', title:'Этажи', sub:'3 этаж, '+russianPronunciation({hz:'三楼',py:'sān lóu'})+', 三楼'},
     {kind:'pairs', src:'shop', title:'Слова урока', sub:'多少钱, 这个, 那个, 几个, 要, 不要, 付钱, 美女, 等一下 и местоимения'},
     {kind:'lesson', id:'shop-2', title:'Слова урока 2', sub:'Покупки, короткие фразы, дни недели и месяцы с озвучкой'},
+    {kind:'lesson', id:'shop-3', title:'Слова урока 3', sub:'Знакомство, работа, разговор в кафе и три упражнения'},
     {kind:'quiz', q:'listen-num', title:'На слух: число', sub:'Прозвучит число, выберите его'},
     {kind:'quiz', q:'listen-price', title:'На слух: цена', sub:'Продавец называет цену, выберите сумму'},
     {kind:'quiz', q:'listen-floor', title:'На слух: этаж', sub:'你住几楼？ Выберите этаж из ответа'},
@@ -1275,6 +1337,14 @@ var LESSONS = {
     {kind:'vocab', practice:'listen', src:'weekdays', title:'Дни недели', sub:'Послушайте и выберите день недели'},
     {kind:'vocab', practice:'listen', src:'months', title:'Месяцы', sub:'Послушайте и выберите месяц'},
     {kind:'dates', title:'Даты · сложный уровень', sub:'Услышьте месяц и число и выберите дату'}
+  ]},
+  'shop-3': {title:'Слова урока 3', items:[
+    {kind:'dialogue', title:'Диалог «Знакомство»', sub:'Прочитай и послушай все реплики'},
+    {kind:'vocab', practice:'pairs', src:'shop3-words', title:'Слова', sub:'Иероглифы, произношение и перевод'},
+    {kind:'vocab', practice:'listen', src:'shop3-phrases', limit:6, chooseHanzi:true, title:'Фразы', sub:'Все реплики диалога и новые выражения'},
+    {kind:'russian-writing', title:'Напиши чтение и перевод', sub:'Прочитай китайскую фразу и введи два ответа'},
+    {kind:'listen-phrases', src:'shop3-phrases', limit:6, chooseHanzi:true, title:'Узнай фразу на слух', sub:'Послушай и выбери фразу на китайском'},
+    {kind:'sentence-order', title:'Собери предложение', sub:'Поставь карточки в правильном порядке'}
   ]}
 };
 var lessonId = null, teacherNav = false;
@@ -1287,10 +1357,10 @@ function renderLesson(){
     var extra = it.kind === 'pairs' ? 'Пары, выучено ' + countMastered(POOLS[it.src]) + ' из ' + POOLS[it.src].length : it.kind === 'quiz' ? 'На 10 вопросов' : '';
     return '<button class="act" data-i="'+i+'">'+(extra ? '<span class="tag">'+extra+'</span>' : '')+'<b>'+esc(it.title)+'</b><small>'+esc(it.sub)+'</small></button>';
   }).join('');
-  var back = lessonId === 'shop-2' ? '<button class="btn" id="l-shop">К магазину и числам</button>'
+  var back = lessonId !== 'shop' ? '<button class="btn" id="l-shop">К магазину и числам</button>'
     : teacherNav ? '<button class="btn" id="l-home">Все наборы</button>' : '';
   app.innerHTML = '<div class="wrap">'+
-    '<div class="topbar">'+(lessonId === 'shop-2' ? back : '<div class="brand"><span class="seal">对</span>Китайские пары</div>'+back)+'</div>'+
+    '<div class="topbar">'+(lessonId !== 'shop' ? back : '<div class="brand"><span class="seal">对</span>Китайские пары</div>'+back)+'</div>'+
     '<div><div class="label">Урок</div><h1 style="font-size:clamp(26px,6vw,38px)">'+esc(L.title)+'</h1></div>'+
     soundCheckHtml()+
     '<div class="acts-grid">'+acts+'</div>'+
@@ -1304,6 +1374,8 @@ function renderLesson(){
     if (it.kind === 'pairs') { lessonSource = it.src; startGame(); }
     else if (it.kind === 'lesson') location.hash = 'lesson=' + it.id;
     else if (it.kind === 'vocab') renderVocabulary(it);
+    else if (it.kind === 'dialogue') renderShop3Dialogue(it);
+    else if (it.kind === 'sentence-order') startShop3Order();
     else if (it.kind === 'dates') renderDateIntro(it);
     else startQuiz(it);
   }; });
@@ -1331,7 +1403,7 @@ function renderVocabulary(item){
       '<button class="btn play" data-word="'+index+'" aria-label="Послушать '+esc(w.hz)+'">▶</button></div>';
   }).join('');
   app.innerHTML = '<div class="wrap">'+
-    '<div class="topbar"><button class="btn" id="v-back">К словам урока 2</button></div>'+
+    '<div class="topbar"><button class="btn" id="v-back">'+(lessonId === 'shop-3' ? 'К словам урока 3' : 'К словам урока 2')+'</button></div>'+
     '<h1>'+esc(item.title)+'</h1>'+
     '<p class="note">Нажмите ▶, чтобы послушать и повторить.</p>'+
     '<button class="btn primary" id="v-practice">'+(pairs ? 'Сыграть в пары' : 'Начать аудирование')+'</button>'+
@@ -1343,6 +1415,27 @@ function renderVocabulary(item){
   };
   app.querySelectorAll('[data-word]').forEach(function(button){
     button.onclick = function(){ say(POOLS[item.src][+button.dataset.word].hz, true); };
+  });
+  window.scrollTo(0, 0);
+}
+
+function renderShop3Dialogue(item){
+  screen = 'dialogue';
+  const lines = SHOP3_DIALOGUE.map(exchange => [
+    exchange.slice(0, -1).map(text => SHOP3_PHRASE_BY_TEXT.get(text)),
+    [SHOP3_PHRASE_BY_TEXT.get(exchange.at(-1))]
+  ]).flat();
+  const groups = lines.map((turn, index) =>
+    '<div class="row"><div class="t">'+turn.map(word =>
+      '<span class="hz" lang="zh-CN">'+esc(word.hz)+'</span><span class="py">'+esc(russianPronunciation(word))+'</span><span>'+esc(word.ru)+'</span>'
+    ).join('')+'</div><button class="btn play" data-line="'+index+'" aria-label="Послушать реплику '+(index+1)+'">▶</button></div>'
+  );
+  const exchanges = SHOP3_DIALOGUE.map((_, index) => '<div class="list vocab-list">'+groups.slice(index*2, index*2+2).join('')+'</div>');
+  app.innerHTML = '<div class="wrap"><div class="topbar"><button class="btn" id="dialogue-back">К словам урока 3</button></div>'+
+    '<h1>'+esc(item.title)+'</h1>'+exchanges.join('')+'</div>';
+  document.getElementById('dialogue-back').onclick = route;
+  app.querySelectorAll('[data-line]').forEach(button => {
+    button.onclick = () => say(lines[Number(button.dataset.line)].map(word => word.hz).join(''), true);
   });
   window.scrollTo(0, 0);
 }
@@ -1427,22 +1520,24 @@ function makeQuestion(kind){
   }
   return q;
 }
-function makeListeningQuestion(word, distractors, ask){
+function makeListeningQuestion(word, distractors, ask, chooseHanzi){
   var choices = shuffle([word].concat(distractors));
   return {
     answer:choices.indexOf(word),
     opts:choices.map(function(_, index){ return index; }),
-    label:function(index){ return choices[index].ru; },
+    label:function(index){ return chooseHanzi ? choices[index].hz : choices[index].ru; },
     ask:ask,
     speech:word.hz,
     reveal:readingReveal(word),
     listen:true,
-    textOpts:true
+    textOpts:true,
+    hzOpts:chooseHanzi
   };
 }
-function makeVocabularyQuestion(word, pool){
-  var distractors = shuffle(pool.filter(function(entry){ return entry.ru !== word.ru; })).slice(0, 3);
-  return makeListeningQuestion(word, distractors, 'Что прозвучало?');
+function makeVocabularyQuestion(word, pool, chooseHanzi){
+  var key = chooseHanzi ? 'hz' : 'ru';
+  var distractors = shuffle(pool.filter(function(entry){ return entry[key] !== word[key]; })).slice(0, 3);
+  return makeListeningQuestion(word, distractors, chooseHanzi ? 'Какая фраза прозвучала?' : 'Что прозвучало?', chooseHanzi);
 }
 function makeDateQuestion(date){
   var month = date.month, day = date.day;
@@ -1462,7 +1557,7 @@ function makeDateQuestion(date){
   ], 'Какая дата прозвучала?');
 }
 function startQuiz(item){
-  var pool = item.kind === 'dates' ? DATES : item.kind === 'vocab' ? POOLS[item.src] : null;
+  var pool = item.kind === 'dates' ? DATES : POOLS[item.src];
   var limit = item.kind === 'dates' ? QUIZ_LEN : item.limit;
   var prompts = pool ? shuffle(pool.slice()).slice(0, limit || pool.length) : null;
   quiz = {item:item, n:0, score:0, errors:0, clean:0, prompts:prompts, length:prompts ? prompts.length : QUIZ_LEN};
@@ -1472,7 +1567,7 @@ function nextQuestion(){
   if (quiz.n >= quiz.length) { renderQuizEnd(); return; }
   var prompt = quiz.prompts && quiz.prompts[quiz.n];
   if (quiz.item.kind === 'dates') quiz.q = makeDateQuestion(prompt);
-  else if (prompt) quiz.q = makeVocabularyQuestion(prompt, POOLS[quiz.item.src]);
+  else if (prompt) quiz.q = makeVocabularyQuestion(prompt, POOLS[quiz.item.src], quiz.item.chooseHanzi);
   else quiz.q = makeQuestion(quiz.item.q);
   quiz.q.erred = false; quiz.q.done = false; quiz.n++;
   renderQuiz();
@@ -1490,7 +1585,7 @@ function renderQuiz(){
       (q.big ? '<div class="big">'+esc(q.big)+'</div>' : '')+
       (q.listen ? '<div class="qtools"><button class="btn primary" id="q-play">🔊 Ещё раз</button><button class="btn" id="q-show">Показать текст</button></div>' : '')+
       '<div class="reveal" id="q-reveal" hidden>'+q.reveal+'</div></div>'+
-    '<div class="opts">'+q.opts.map(function(v){ return '<button class="opt'+(q.hzOpts ? ' hz' : '')+(q.textOpts ? ' text-option' : '')+'" data-v="'+v+'">'+esc(q.label(v))+'</button>'; }).join('')+'</div>'+
+    '<div class="opts">'+q.opts.map(function(v){ return '<button class="opt'+(q.hzOpts ? ' hz' : '')+(q.textOpts ? ' text-option' : '')+'" data-v="'+v+'"'+(q.hzOpts ? ' lang="zh-CN"' : '')+'>'+esc(q.label(v))+'</button>'; }).join('')+'</div>'+
   '</div>';
   document.getElementById('q-back').onclick = function(){ quiz = null; route(); };
   var pl = document.getElementById('q-play'); if (pl) pl.onclick = function(){ say(q.speech, true); };
@@ -1567,7 +1662,7 @@ var RUSSIAN_TRANSLATION_ALTERNATIVES = {
   '你做什么工作？':['какая у тебя работа','кем работаешь','чем ты занимаешься','какая у тебя профессия'],
   '洗手间在哪里？':['где находится туалет','где уборная'],
   '你在哪里？':['ты где','где ты находишься'],
-  '你会说中文吗？':['ты говоришь по-китайски','говоришь по-китайски','умеешь говорить по-китайски','ты умеешь говорить на китайском','ты умеешь говорить на китайском языке','ты знаешь китайский'],
+  '你会说中文吗？':['ты говоришь по-китайски','говоришь по-китайски','умеешь говорить по-китайски','ты можешь говорить по-китайски','можешь говорить по-китайски','ты умеешь говорить на китайском','ты умеешь говорить на китайском языке','ты знаешь китайский'],
   '会一点点':['умею чуть-чуть','да чуть-чуть','да немного','чуть-чуть','немного','немного умею'],
   '我不会说中文':['не умею говорить по-китайски','я не говорю по-китайски','не говорю по-китайски','я не умею говорить на китайском','я не умею говорить на китайском языке'],
   '她不会说中文':['она не говорит по-китайски','она не умеет говорить на китайском','она не умеет говорить на китайском языке'],
@@ -1595,6 +1690,27 @@ var RUSSIAN_TRANSLATION_ALTERNATIVES = {
   '我妈妈在公园':['мама в парке','моя мама сейчас в парке'],
   '星期天你想去哪里？':['куда ты в воскресенье хочешь пойти','куда в воскресенье ты хочешь пойти','в воскресенье ты куда хочешь пойти','куда хочешь пойти в воскресенье','куда ты хочешь поехать в воскресенье','куда ты хочешь сходить в воскресенье','куда ты хочешь пойти в воскресный день'],
   '星期天我想去超市':['я хочу пойти в супермаркет в воскресенье','я в воскресенье хочу пойти в супермаркет','в воскресенье я хочу сходить в супермаркет','я хочу сходить в супермаркет в воскресенье','в воскресенье хочу пойти в супермаркет','хочу пойти в супермаркет в воскресенье'],
+  '中文':['китайский'], '俄语':['русский'], '一点':['чуть-чуть','чуть','немножко'],
+  '会一点点。':['умею чуть-чуть','да чуть-чуть','могу чуть-чуть','могу немного','совсем чуть-чуть','чуть-чуть','немного умею'],
+  '我叫阿拉。':['я алла','моё имя алла'],
+  '你多大？':['сколько тебе','сколько вам лет','какой у тебя возраст','тебе сколько лет'],
+  '我六十岁。':['мне шестьдесят лет','мне шестьдесят','мне 60','мне 60лет'],
+  '你是哪里人？':['откуда ты','ты откуда родом','откуда ты родом','из какой ты страны'],
+  '我是俄罗斯人。':['я из россии','я русский','я россиянка','я россиянин'],
+  '哦，你来自俄罗斯哪里？':['о а из россии ты откуда родом','а из россии ты откуда родом','откуда ты из россии','а откуда ты из россии','из какой части россии ты родом','о а из какой части россии ты родом','из какого города россии ты'],
+  '你来自俄罗斯哪里？':['из россии ты откуда родом','откуда ты из россии','из какого города россии ты'],
+  '我来自莫斯科。':['я из москвы','я родилась в москве','я родился в москве','родом из москвы'],
+  '你的中文很好！':['у тебя очень хороший китайский','ты хорошо говоришь по-китайски','у тебя хороший китайский язык','у тебя отличный китайский'],
+  '我是演员。':['я актёр','я работаю актрисой','я работаю актёром','я по профессии актриса'],
+  '很喜欢！':['мне очень нравится','очень люблю','да очень','да очень нравится'],
+  '我会说一点点中文。':['я чуть-чуть говорю по-китайски','я умею немного говорить по-китайски','я умею говорить по-китайски чуть-чуть','я могу немного говорить по-китайски','я могу говорить по-китайски чуть-чуть','я немного говорю на китайском','немного говорю по-китайски'],
+  '我喜欢你。':['мне нравишься ты','ты мне симпатичен','ты мне симпатична'],
+  '要多辣？':['насколько острое хочешь','насколько острое хотите','насколько остро','насколько острым','какой остроты','какой остроты хотите','насколько острым сделать блюдо'],
+  '要辣吗？':['хочешь острое','хотите острое','вам острое','вам поострее','вам остро','острое будете','сделать острым блюдо'],
+  '你说慢一点。':['говори помедленнее','говори немного медленнее','говори медленнее','скажите чуть медленнее','говорите немного медленнее','можно чуть медленнее','пожалуйста говори чуть медленнее'],
+  '我想喝一点点水。':['я хочу немного воды','я хочу попить немного воды','хочу выпить совсем немного воды','я хочу выпить чуть-чуть воды','я хочу выпить немного воды','хочу чуть-чуть воды'],
+  '我是中国人。':['я китаец','я из китая'],
+  '我想喝一点水。':['я хочу немного воды','хочу немного воды','я хочу попить воды','хочу выпить немного воды','я хочу выпить чуть-чуть воды'],
 };
 
 function russianAnswerKey(text){
@@ -1606,17 +1722,25 @@ function isRussianTranslation(word, input){
   var answer = russianAnswerKey(input);
   if (!answer) return false;
   var gloss = word.ru.replace(/\s*\([^)]*\)/g, '');
-  var options = [gloss, word.ru].concat(RUSSIAN_TRANSLATION_ALTERNATIVES[word.hz] || []);
-  if (word.id.startsWith('shop2-word:')) options = options.concat(gloss.split(/[,/]/));
+  var alternatives = RUSSIAN_TRANSLATION_ALTERNATIVES[word.hz]
+    || RUSSIAN_TRANSLATION_ALTERNATIVES[word.hz.replace(/[。！]$/u, '')] || [];
+  var options = [gloss, word.ru].concat(alternatives);
+  if (/^shop[23]-word:/u.test(word.id)) options = options.concat(gloss.split(/[,/]/));
   return options.some(function(option){ return russianAnswerKey(option) === answer; });
+}
+
+function russianReadingKey(text){
+  return text.toLowerCase().normalize('NFD').replace(READING_MARKS, '').normalize('NFC')
+    .replace(/э/g, 'е').replace(/[\s\p{P}]+/gu, '');
 }
 
 var russianRound = null;
 
 function startRussianWriting(){
-  var words = shuffle(SHOP2_WORDS.slice()).slice(0, 5);
-  var phrases = shuffle(SHOP2_PHRASES.slice()).slice(0, 5);
-  russianRound = {cards:shuffle(words.concat(phrases)), index:0, solved:0};
+  var reading = lessonId === 'shop-3';
+  var words = shuffle((reading ? SHOP3_WORDS : SHOP2_WORDS).slice()).slice(0, reading ? 2 : 5);
+  var phrases = shuffle((reading ? SHOP3_PHRASES : SHOP2_PHRASES).slice()).slice(0, reading ? 4 : 5);
+  russianRound = {cards:shuffle(words.concat(phrases)), index:0, solved:0, reading:reading};
   renderRussianWriting();
 }
 
@@ -1640,12 +1764,15 @@ function renderRussianWriting(){
     return;
   }
 
+  var readingField = round.reading ? '<div class="field"><label for="russian-reading">Как читается</label>'+
+    '<input type="text" id="russian-reading" lang="ru" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="240">'+
+    '<small>Напиши русскими буквами. Значки тонов можно пропустить.</small></div>' : '';
   app.innerHTML = '<div class="quiz russian-writing">' +
     '<div class="hud"><button class="btn" id="russian-back">К уроку</button><div class="grow"></div>' +
     '<span>' + (round.index + 1) + ' из ' + round.cards.length + '</span></div>' +
-    '<h1>Напиши по-русски</h1>' +
+    '<h1>'+(round.reading ? 'Напиши чтение и перевод' : 'Напиши по-русски')+'</h1>' +
     '<div class="qcard"><p class="hz russian-prompt" lang="zh-CN">' + esc(word.hz) + '</p></div>' +
-    '<form class="russian-form" id="russian-form">' +
+    '<form class="russian-form" id="russian-form">' + readingField +
     '<div class="field"><label for="russian-input">Твой перевод</label>' +
     '<input type="text" id="russian-input" lang="ru" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="240"></div>' +
     '<div class="russian-actions"><button type="submit" class="btn primary" id="russian-check">Проверить</button>' +
@@ -1655,50 +1782,164 @@ function renderRussianWriting(){
     '</form></div>';
 
   var field = document.getElementById('russian-input');
+  var reading = document.getElementById('russian-reading');
   var status = document.getElementById('russian-feedback');
   var check = document.getElementById('russian-check');
   var peek = document.getElementById('russian-peek');
   var next = document.getElementById('russian-next');
   var hinted = false, done = false;
+  var readingAnswer = reading ? russianPronunciation(word) : '';
+  var hint = (reading ? 'Чтение — '+readingAnswer+'\n' : '')+'Вариант перевода — '+word.ru;
   document.getElementById('russian-back').onclick = leaveRussianWriting;
   document.getElementById('russian-form').onsubmit = function(event){
     event.preventDefault();
     if (done) return;
+    if (reading && !reading.value.trim()) {
+      status.textContent = 'Напиши, как читается, или нажми «Подсмотреть».';
+      reading.focus();
+      return;
+    }
     if (!field.value.trim()) {
       status.textContent = 'Напиши перевод или нажми «Подсмотреть».';
       field.focus();
       return;
     }
-    if (!isRussianTranslation(word, field.value)) {
-      field.setAttribute('aria-invalid','true');
-      status.textContent = hinted ? 'Вариант перевода — ' + word.ru :
-        'Попробуй сформулировать иначе или нажми «Подсмотреть».';
-      field.focus();
+    var badReading = reading && russianReadingKey(reading.value) !== russianReadingKey(readingAnswer);
+    var badTranslation = !isRussianTranslation(word, field.value);
+    if (badReading || badTranslation) {
+      if (badTranslation) field.setAttribute('aria-invalid','true');
+      else field.removeAttribute('aria-invalid');
+      if (badReading) reading.setAttribute('aria-invalid','true');
+      else reading?.removeAttribute('aria-invalid');
+      status.textContent = hinted ? hint : badReading
+        ? 'Проверь чтение или нажми «Подсмотреть».'
+        : 'Попробуй сформулировать перевод иначе или нажми «Подсмотреть».';
+      (badReading ? reading : field).focus();
       return;
     }
     done = true;
     if (!hinted) round.solved++;
     field.removeAttribute('aria-invalid');
     field.readOnly = true;
+    if (reading) {
+      reading.removeAttribute('aria-invalid');
+      reading.readOnly = true;
+    }
     check.hidden = peek.hidden = true;
     next.hidden = false;
-    status.textContent = 'Верно! ' + word.ru;
+    status.textContent = 'Верно! '+word.ru+(reading ? '\nЧтение — '+readingAnswer : '');
     status.classList.add('russian-correct');
     next.focus();
   };
   field.oninput = function(){ field.removeAttribute('aria-invalid'); };
+  if (reading) reading.oninput = function(){ reading.removeAttribute('aria-invalid'); };
   peek.onclick = function(){
     hinted = true;
     field.removeAttribute('aria-invalid');
-    status.textContent = 'Вариант перевода — ' + word.ru;
+    if (reading) reading.removeAttribute('aria-invalid');
+    status.textContent = hint;
     peek.hidden = true;
     next.hidden = false;
-    field.focus();
+    (reading || field).focus();
   };
   next.onclick = function(){
     round.index++;
     renderRussianWriting();
-    document.getElementById('russian-input')?.focus();
+    (document.getElementById('russian-reading') || document.getElementById('russian-input'))?.focus();
+  };
+}
+
+/* ---------- Порядок слов в уроке 3 ---------- */
+const SHOP3_ORDER_TASKS = [
+  ['我是中国人。',['我','是','中国人'],'Сначала 我, затем 是 и слово 中国人.'],
+  ['我是俄罗斯人。',['我','是','俄罗斯人'],'Сначала 我, затем 是 и слово 俄罗斯人.'],
+  ['我想喝一点水。',['我','想','喝','一点','水'],'После 我 поставь 想, затем 喝. 一点 стоит перед 水.'],
+  ['我会说一点点中文。',['我','会','说','一点点','中文'],'После 我 ставь 会, затем 说. 一点点 стоит перед 中文.'],
+  ['我不会说中文。',['我','不','会','说','中文'],'Поставь 不 перед 会. После 不会 идёт 说中文.'],
+  ['我来自莫斯科。',['我','来自','莫斯科'],'После 我 поставь 来自, затем название города.'],
+];
+var shop3Order = null;
+
+function startShop3Order(){
+  shop3Order = {tasks:shuffle(SHOP3_ORDER_TASKS.slice()), index:0, correct:0};
+  showShop3OrderTask();
+}
+
+function showShop3OrderTask(){
+  screen = 'sentence-order';
+  var round = shop3Order;
+  var task = round.tasks[round.index];
+  if (!task) {
+    app.innerHTML = '<div class="wrap"><h1>Раунд пройден</h1><div class="result"><div><b>'+round.correct+' из '+round.tasks.length+
+      '</b><small>собрано самостоятельно</small></div></div><div class="cta">'+
+      '<button class="btn primary" id="order-again">Ещё раунд</button> <button class="btn" id="order-back">К уроку</button></div></div>';
+    document.getElementById('order-again').onclick = startShop3Order;
+    document.getElementById('order-back').onclick = route;
+    return;
+  }
+  round.word = SHOP3_PHRASE_BY_TEXT.get(task[0]);
+  round.answer = task[1].join('');
+  round.hint = task[2];
+  round.tiles = shuffle(task[1].slice());
+  if (round.tiles.join('') === round.answer) round.tiles.push(round.tiles.shift());
+  round.chosen = [];
+  round.result = '';
+  renderShop3Order();
+}
+
+function renderShop3Order(){
+  var round = shop3Order;
+  var done = round.result === 'correct' || round.result === 'shown';
+  var tile = (index, placement) => '<button class="btn hz sentence-tile" lang="zh-CN" type="button" data-'+placement+'="'+index+'"'+
+    (done ? ' disabled' : '')+'>'+esc(round.tiles[index])+'</button>';
+  var built = round.chosen.map(index => tile(index, 'remove')).join('') || '<span class="note">Нажимай на карточки по порядку.</span>';
+  var available = round.tiles.map((_, index) => round.chosen.includes(index) ? '' : tile(index, 'place')).join('');
+  app.innerHTML = '<div class="quiz"><div class="hud"><button class="btn" id="order-back">К уроку</button><div class="grow"></div>'+
+    '<span>'+(round.index+1)+' из '+round.tasks.length+'</span></div>'+
+    '<h1>Собери предложение</h1><div class="panel"><b>'+esc(round.word.ru)+'</b></div>'+
+    '<div class="sentence-board sentence-built" role="group" aria-label="Твоё предложение">'+built+'</div>'+
+    (available ? '<div class="sentence-board" role="group" aria-label="Карточки">'+available+'</div>' : '')+
+    (done ? '<div class="panel" id="order-result" role="status">'+readingReveal(round.word)+'</div>' : '')+
+    (round.result === 'wrong' ? '<p class="warn" id="order-result" role="status">'+esc(round.hint)+'</p>' : '')+
+    '<div class="russian-actions">'+(done
+      ? '<button class="btn primary" id="order-next">Дальше</button><button class="btn" id="order-audio">Послушать</button>'
+      : '<button class="btn primary" id="order-check"'+(round.chosen.length === round.tiles.length ? '' : ' disabled')+'>Проверить</button>'+
+        '<button class="btn" id="order-clear"'+(round.chosen.length ? '' : ' disabled')+'>Очистить</button>'+
+        '<button class="btn" id="order-answer">Подсмотреть</button>')+'</div></div>';
+  document.getElementById('order-back').onclick = route;
+  if (done) {
+    document.getElementById('order-next').onclick = () => { round.index++; showShop3OrderTask(); };
+    document.getElementById('order-audio').onclick = () => say(round.word.hz, true);
+    document.getElementById('order-next').focus({preventScroll:true});
+    return;
+  }
+  const check = document.getElementById('order-check');
+  app.querySelectorAll('[data-place]').forEach(button => {
+    button.onclick = () => {
+      round.chosen.push(Number(button.dataset.place));
+      renderShop3Order();
+      (app.querySelector('[data-place]') || document.getElementById('order-check')).focus({preventScroll:true});
+    };
+  });
+  app.querySelectorAll('[data-remove]').forEach(button => {
+    button.onclick = () => {
+      round.chosen = round.chosen.filter(index => index !== Number(button.dataset.remove));
+      renderShop3Order();
+      app.querySelector('[data-place="'+button.dataset.remove+'"]').focus({preventScroll:true});
+    };
+  });
+  document.getElementById('order-clear').onclick = () => { round.chosen = []; renderShop3Order(); };
+  document.getElementById('order-answer').onclick = () => {
+    round.result = 'shown';
+    renderShop3Order();
+    say(round.word.hz, true);
+  };
+  check.onclick = () => {
+    const correct = round.chosen.map(index => round.tiles[index]).join('') === round.answer;
+    round.result = correct ? 'correct' : 'wrong';
+    if (correct) round.correct++;
+    renderShop3Order();
+    if (correct) say(round.word.hz, true);
   };
 }
 
