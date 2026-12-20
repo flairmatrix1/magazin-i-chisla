@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Магазин и числа</title>
+<title>Магазин и числа — elevenlabs.io</title>
 <meta name="description" content="Китайский: числа 0-999, этажи, цены на слух и слова для магазина.">
 <meta name="theme-color" content="#3545C8">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -197,6 +197,7 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0
 <body>
 <div id="app"></div>
 
+<script src="audio/lily-xu/catalog.js"></script>
 <script>
 (function(){
 'use strict';
@@ -700,8 +701,39 @@ function pickVoice(){
 }
 if (window.speechSynthesis) { pickVoice(); try { window.speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch(e){ window.speechSynthesis.onvoiceschanged = pickVoice; } }
 var lastUtter = null; /* держим ссылку, иначе браузер может «потерять» фразу и замолчать */
+var currentRecording = null;
+var recordings = window.ALLA_LILY_RECORDINGS || new Map();
 function say(text, force){
-  if ((!SOUND && !force) || !window.speechSynthesis || !text) return;
+  if ((!SOUND && !force) || !text) return 0;
+  var previous = currentRecording;
+  currentRecording = null;
+  if (previous) previous.pause();
+
+  var clip = recordings.get(text);
+  if (!clip || !window.Audio) {
+    sayWithDevice(text);
+    return 0;
+  }
+  if (lastUtter) {
+    lastUtter = null;
+    window.speechSynthesis.cancel();
+  }
+  var player = new Audio(clip.path);
+  currentRecording = player;
+  function useDeviceVoice(){
+    if (currentRecording !== player) return;
+    currentRecording = null;
+    sayWithDevice(text);
+  }
+  player.addEventListener('error', useDeviceVoice, {once:true});
+  player.addEventListener('ended', function(){
+    if (currentRecording === player) currentRecording = null;
+  }, {once:true});
+  player.play().catch(useDeviceVoice);
+  return clip.durationMs;
+}
+function sayWithDevice(text){
+  if (!window.speechSynthesis) return;
   if (!zhVoices.length) pickVoice();
   sayWith(text, zhVoice, 0);
 }
@@ -760,6 +792,11 @@ function soundCheckHtml(){
 function bindSoundCheck(){
   var b = document.getElementById('snd-test'), n = document.getElementById('snd-note'); if (!b) return;
   b.onclick = function(){
+    if (recordings.has('你好') && window.Audio) {
+      say('你好', true);
+      n.textContent = 'Проверка звука — Lily Xu (elevenlabs.io).';
+      return;
+    }
     if (!window.speechSynthesis) { n.textContent = 'Этот браузер не умеет озвучивать. Откройте ссылку в Safari или Chrome.'; return; }
     pickVoice(); say('你好', true);
     var hasVoices = (window.speechSynthesis.getVoices() || []).length > 0;
@@ -768,7 +805,7 @@ function bindSoundCheck(){
       : 'Не слышно? Проверьте громкость и что не включён беззвучный режим (переключатель сбоку на iPhone и iPad).';
   };
 }
-function soundBtn(){ return window.speechSynthesis ? '<button class="btn" id="g-sound" aria-pressed="'+(SOUND?'true':'false')+'" aria-label="Озвучка">'+(SOUND ? '🔊 Звук' : '🔇 Без звука')+'</button>' : ''; }
+function soundBtn(){ return (window.speechSynthesis || recordings.size) ? '<button class="btn" id="g-sound" aria-pressed="'+(SOUND?'true':'false')+'" aria-label="Озвучка">'+(SOUND ? '🔊 Звук' : '🔇 Без звука')+'</button>' : ''; }
 
 /* ---------- Раунд ---------- */
 var round = null;
@@ -952,7 +989,7 @@ function renderEnd(){
     var chip = r.erred[w.id] ? '<span class="chip bad">была ошибка</span>' : it.justMastered ? '<span class="chip ok">выучено</span>' : it.levelUp ? '<span class="chip">дальше с иероглифами</span>' : it.isNew ? '<span class="chip">новое</span>' : '';
     return '<div class="row"><div class="thumb">'+(hasImg(w) ? picHtml(w) : '<span class="hz" style="font-size:20px">'+esc(Array.from(w.hz)[0])+'</span>')+'</div>'+
       '<div class="t"><span class="hz">'+esc(w.hz)+'</span><span><span class="py">'+esc(russianPronunciation(w))+'</span>'+(w.ru ? ', '+esc(w.ru) : '')+'</span></div>'+chip+
-      (window.speechSynthesis ? '<button class="btn play" data-say="'+esc(w.hz)+'" aria-label="Послушать '+esc(w.hz)+'">▶</button>' : '')+'</div>';
+      ((window.speechSynthesis || recordings.has(w.hz)) ? '<button class="btn play" data-say="'+esc(w.hz)+'" aria-label="Послушать '+esc(w.hz)+'">▶</button>' : '')+'</div>';
   }).join('');
   app.innerHTML = '<div class="wrap">'+
     '<h1>Все пары найдены</h1>'+
@@ -1320,15 +1357,11 @@ function toast(msg){
 /* ---------- Урок «Магазин и числа» ---------- */
 var LESSONS = {
   shop: {title:'Магазин и числа', items:[
-    {kind:'pairs', src:'nums', title:'Числа 0-999', sub:'Сначала произношение и число, потом понемногу иероглифы'},
-    {kind:'pairs', src:'floors', title:'Этажи', sub:'3 этаж, '+russianPronunciation({hz:'三楼',py:'sān lóu'})+', 三楼'},
     {kind:'pairs', src:'shop', title:'Слова урока', sub:'多少钱, 这个, 那个, 几个, 要, 不要, 付钱, 美女, 等一下 и местоимения'},
     {kind:'lesson', id:'shop-2', title:'Слова урока 2', sub:'Покупки, короткие фразы, дни недели и месяцы с озвучкой'},
     {kind:'lesson', id:'shop-3', title:'Слова урока 3', sub:'Знакомство, работа, разговор в кафе и три упражнения'},
-    {kind:'quiz', q:'listen-num', title:'На слух: число', sub:'Прозвучит число, выберите его'},
-    {kind:'quiz', q:'listen-price', title:'На слух: цена', sub:'Продавец называет цену, выберите сумму'},
+    {kind:'quiz', q:'listen-price', title:'На слух: цена', sub:'Послушайте цену голосом Lily Xu и выберите сумму'},
     {kind:'quiz', q:'listen-floor', title:'На слух: этаж', sub:'你住几楼？ Выберите этаж из ответа'},
-    {kind:'quiz', q:'read-num', title:'Число иероглифами', sub:'Видите число, выберите, как оно пишется'}
   ]},
   'shop-2': {title:'Слова урока 2', items:[
     {kind:'vocab', practice:'pairs', src:'shop2-words', title:'Слова', sub:'Послушайте слова и найдите пары «иероглифы и перевод»'},
@@ -1363,6 +1396,8 @@ function renderLesson(){
     '<div class="topbar">'+(lessonId !== 'shop' ? back : '<div class="brand"><span class="seal">对</span>Китайские пары</div>'+back)+'</div>'+
     '<div><div class="label">Урок</div><h1 style="font-size:clamp(26px,6vw,38px)">'+esc(L.title)+'</h1></div>'+
     soundCheckHtml()+
+    ((lessonId === 'shop-2' || lessonId === 'shop-3') && recordings.size
+      ? '<p class="note">Озвучка — Lily Xu, <a href="https://elevenlabs.io/">elevenlabs.io</a>.</p>' : '')+
     '<div class="acts-grid">'+acts+'</div>'+
     (teacherNav ? '<div class="panel"><b>Ссылка для ученицы</b><p class="note">Откроется сразу этот урок, без регистрации. Прогресс сохранится у неё на устройстве.</p><div class="linkbox"><input type="text" id="lk" readonly value="'+esc(lessonLink(lessonId))+'" aria-label="Ссылка на урок"><button class="btn primary" id="lk-copy">Скопировать</button>'+(navigator.share ? '<button class="btn" id="lk-send">Отправить</button>' : '')+'</div></div>' : '')+
   '</div>';
@@ -1474,6 +1509,31 @@ function renderDateIntro(item){
 /* ---------- Задания с вариантами ответа ---------- */
 var quiz = null;
 var QUIZ_LEN = 10;
+var recordedPrices = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 20, 21, 25, 29, 30, 35, 42, 48, 53, 60, 67, 79, 86, 99, 100, 105, 120, 168, 200, 208, 350, 999].map(function(amount,index){
+  return pricePrompt(amount, index % 4 >= 2, index % 2 === 1);
+}).filter(function(price){ return recordings.has(price.hz); });
+
+function pricePrompt(amount, pre, qian){
+  var number = numInfo(amount, true);
+  return {
+    amount:amount,
+    hz:(pre ? '这个' : '') + number.hz + '块' + (qian ? '钱' : ''),
+    py:(pre ? 'zhège ' : '') + number.py + ' kuài' + (qian ? ' qián' : '')
+  };
+}
+
+function makePriceQuestion(price){
+  return {
+    kind:'listen-price',
+    answer:price.amount,
+    opts:shuffle([price.amount].concat(distractors(price.amount, 1, 999))),
+    speech:price.hz,
+    reveal:readingReveal(price),
+    ask:'Продавец называет цену. Сколько это стоит?',
+    label:function(value){ return '¥' + value; },
+    listen:true
+  };
+}
 function rndInt(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
 function pickNum(kind){
   var r = Math.random();
@@ -1506,11 +1566,7 @@ function makeQuestion(kind){
     if (kind === 'listen-num') { q.ask = 'Какое число прозвучало?'; q.label = function(v){ return String(v); }; q.listen = true; }
     else { q.ask = 'Как это число пишется иероглифами?'; q.big = String(n); q.label = function(v){ return numInfo(v).hz; }; q.hzOpts = true; }
   } else if (kind === 'listen-price') {
-    var p = pickNum('price'), px = numInfo(p, true), pre = Math.random() < .35, qian = Math.random() < .65;
-    q.answer = p; q.opts = shuffle([p].concat(distractors(p, 1, 999)));
-    q.speech = (pre ? '这个' : '') + px.hz + '块' + (qian ? '钱' : '');
-    q.reveal = readingReveal({hz:q.speech,py:(pre ? 'zhège ' : '')+px.py+' kuài'+(qian ? ' qián' : '')});
-    q.ask = 'Продавец называет цену. Сколько это стоит?'; q.label = function(v){ return '¥' + v; }; q.listen = true;
+    return makePriceQuestion(pricePrompt(pickNum('price'), Math.random() < .35, Math.random() < .65));
   } else {
     var f = pickNum('floor'), fx = under100(f);
     q.answer = f; q.opts = shuffle([f].concat(distractors(f, 1, 40)));
@@ -1557,8 +1613,9 @@ function makeDateQuestion(date){
   ], 'Какая дата прозвучала?');
 }
 function startQuiz(item){
-  var pool = item.kind === 'dates' ? DATES : POOLS[item.src];
-  var limit = item.kind === 'dates' ? QUIZ_LEN : item.limit;
+  var useRecordedPrices = item.q === 'listen-price' && recordedPrices.length >= QUIZ_LEN;
+  var pool = useRecordedPrices ? recordedPrices : (item.kind === 'dates' ? DATES : POOLS[item.src]);
+  var limit = useRecordedPrices || item.kind === 'dates' ? QUIZ_LEN : item.limit;
   var prompts = pool ? shuffle(pool.slice()).slice(0, limit || pool.length) : null;
   quiz = {item:item, n:0, score:0, errors:0, clean:0, prompts:prompts, length:prompts ? prompts.length : QUIZ_LEN};
   nextQuestion();
@@ -1566,7 +1623,8 @@ function startQuiz(item){
 function nextQuestion(){
   if (quiz.n >= quiz.length) { renderQuizEnd(); return; }
   var prompt = quiz.prompts && quiz.prompts[quiz.n];
-  if (quiz.item.kind === 'dates') quiz.q = makeDateQuestion(prompt);
+  if (prompt && quiz.item.q === 'listen-price') quiz.q = makePriceQuestion(prompt);
+  else if (quiz.item.kind === 'dates') quiz.q = makeDateQuestion(prompt);
   else if (prompt) quiz.q = makeVocabularyQuestion(prompt, POOLS[quiz.item.src], quiz.item.chooseHanzi);
   else quiz.q = makeQuestion(quiz.item.q);
   quiz.q.erred = false; quiz.q.done = false; quiz.n++;
@@ -1598,9 +1656,9 @@ function answerQuiz(b){
     q.done = true; b.classList.add('ok'); quiz.score += 10; if (!q.erred) quiz.clean++;
     document.getElementById('q-reveal').hidden = false;
     var sh = document.getElementById('q-show'); if (sh) sh.remove();
-    say(q.speech);
+    var audioMs = say(q.speech);
     document.getElementById('q-score').textContent = quiz.score;
-    setTimeout(function(){ if (quiz && quiz.q === q) nextQuestion(); }, q.listen ? 1600 : 1300);
+    setTimeout(function(){ if (quiz && quiz.q === q) nextQuestion(); }, Math.max(q.listen ? 1600 : 1300, audioMs + 200));
   } else {
     b.classList.add('bad'); q.erred = true; quiz.score -= 2; quiz.errors++;
     document.getElementById('q-score').textContent = quiz.score;
@@ -1771,7 +1829,8 @@ function renderRussianWriting(){
     '<div class="hud"><button class="btn" id="russian-back">К уроку</button><div class="grow"></div>' +
     '<span>' + (round.index + 1) + ' из ' + round.cards.length + '</span></div>' +
     '<h1>'+(round.reading ? 'Напиши чтение и перевод' : 'Напиши по-русски')+'</h1>' +
-    '<div class="qcard"><p class="hz russian-prompt" lang="zh-CN">' + esc(word.hz) + '</p></div>' +
+    '<div class="qcard"><p class="hz russian-prompt" lang="zh-CN">' + esc(word.hz) + '</p>' +
+    '<button type="button" class="btn" id="russian-audio">Послушать</button></div>' +
     '<form class="russian-form" id="russian-form">' + readingField +
     '<div class="field"><label for="russian-input">Твой перевод</label>' +
     '<input type="text" id="russian-input" lang="ru" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="240"></div>' +
@@ -1791,6 +1850,7 @@ function renderRussianWriting(){
   var readingAnswer = reading ? russianPronunciation(word) : '';
   var hint = (reading ? 'Чтение — '+readingAnswer+'\n' : '')+'Вариант перевода — '+word.ru;
   document.getElementById('russian-back').onclick = leaveRussianWriting;
+  document.getElementById('russian-audio').onclick = function(){ say(word.hz, true); };
   document.getElementById('russian-form').onsubmit = function(event){
     event.preventDefault();
     if (done) return;
