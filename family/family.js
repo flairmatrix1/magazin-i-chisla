@@ -1,7 +1,7 @@
 'use strict';
 
-window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
-  const {words,people,categories} = window.allaFamilyData({shuffle,numInfo});
+window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russianPronunciation}) {
+  const {words,people,categories,pinyinFor} = window.allaFamilyData({shuffle,numInfo});
   const modes = categories.flatMap(category => category.tasks.flatMap(([, , modes]) => modes));
   const allTasks = new Map(modes.flatMap(mode => mode.tasks.map(task => [task.id,task])));
   const progressKey = 'family-progress-v1';
@@ -13,7 +13,12 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
   const button = (label,action,value='',classes='',attrs='') =>
     '<button type="button" class="btn ' + classes + '" data-action="' + action + '" data-value="' +
     esc(value) + '" ' + attrs + '>' + label + '</button>';
-  const chinese = text => '<span class="fam-cn" lang="zh-CN">' + esc(text) + '</span>';
+  const isChinese = text => /\p{Script=Han}/u.test(text);
+  const readRussian = hz => russianPronunciation({id:'shop3-family',hz,py:pinyinFor(hz)},true);
+  const hanzi = text => '<span class="fam-cn" lang="zh-CN">' + esc(text) + '</span>';
+  const reading = text => progress.transcript ? '<span class="fam-ru" lang="ru">' + esc(readRussian(text)) + '</span>' : '';
+  const chinese = (text,showReading = true) =>
+    '<span class="fam-writing">' + hanzi(text) + (showReading ? reading(text) : '') + '</span>';
   const audioButtons = (text, label = 'Послушать') => text ?
     '<div class="fam-actions">' + button('♪ ' + label,'audio',text) + button('Медленнее','slow',text) + '</div>' : '';
   const storedErrors = () => Object.keys(progress.errors).filter(id => allTasks.has(id));
@@ -35,13 +40,13 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
       const value = new FormData(form).get('reading');
       if (!value.trim()) return;
       const task = current();
-      const allowed = [task.word.reading, ...(task.word.spellings || [])];
+      const allowed = [readRussian(task.word.hz),task.word.reading,...(task.word.spellings || [])];
       finish(allowed.some(reading => readingKey(reading) === readingKey(value)),value);
     };
   }
 
   function readingKey(value) {
-    return value.normalize('NFC').toLowerCase().replace(/[\s\p{Pd}\u0300\u0301\u0302\u0304\u030c]/gu,'');
+    return value.normalize('NFD').toLowerCase().replace(/[\s\p{Pd}\u0300\u0301\u0302\u0304\u030c]/gu,'').normalize('NFC');
   }
 
   function portrait(person, small=false) {
@@ -88,7 +93,6 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
     const ageTag = person?.detail?.endsWith('тебя.') && !stats ?
       '<span class="fam-age-tag">' + esc(person.detail.slice(0,-1)) + '</span>' : '';
     const profileDetails = profile ? '<span class="fam-profile">' + chinese(person.name) +
-      (progress.transcript ? '<span>' + esc(person.nameRu) + '</span>' : '') +
       '<span>' + person.age + ' лет</span></span>' : '';
     return '<span class="fam-media">' + goods + portrait(person) + ageTag + profileDetails +
       (action ? '<small class="fam-action-caption">' + esc(action) + '</small>' : '') + characteristics + '</span>';
@@ -99,7 +103,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
     view = 'home';
     const errors = storedErrors().length;
     const active = categories[categoryIndex];
-    render('<h1>Моя семья <span lang="zh-CN">家人</span></h1><div class="fam-actions">' +
+    render('<h1>Моя семья ' + chinese('家人') + '</h1><div class="fam-actions">' +
       button('Открыть словарь','dictionary') +
       button('Повторить мои ошибки' + (errors ? ' · ' + errors : ''),'review','',errors ? 'primary' : '',
         errors ? '' : 'disabled') +
@@ -120,7 +124,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
     const cards = list => list.map(word => '<article class="panel fam-dict-card">' +
       (word.name ? media({person:word}) : media({person:people[1],movement:word})) +
       '<div><div class="fam-dict-title">' + chinese(word.hz) + '<strong>' + esc(word.ru) + '</strong></div>' +
-      '<div class="fam-pron">' + esc(word.py) + (progress.transcript ? ' · ' + esc(word.reading) : '') + '</div>' +
+      '<div class="fam-pron">' + esc(word.py) + '</div>' +
       (word.detail ? '<p class="note">' + esc(word.detail) + '</p>' : '') + audioButtons(word.hz) +
       '</div></article>').join('');
     render('<h1>Словарь семьи</h1><p class="note">Тебе 15 лет. Братья и сёстры старше или младше тебя.</p>' +
@@ -187,7 +191,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
       const {variant,word} = task;
       const matched = board.matched.has(task.id);
       const selected = board[side + 'Selected'] === task.id;
-      let content = chinese(word.hz);
+      let content = chinese(word.hz,variant !== 'sound' || matched);
       if (side === 'right' && variant === 'ru') content = esc(word.ru);
       if (side === 'right' && variant === 'picture') content = media(task.media);
       if (side === 'left' && variant === 'sound') content = '♪ Звук ' + (board.left.indexOf(task) + 1);
@@ -271,6 +275,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
     }
     const task = round.task;
     const result = round.result;
+    const showChoicesReading = Boolean(result || !task.audio || isChinese(task.title));
     const prefix = round.index >= round.initial ? 'Повторение · ' + (round.index-round.initial+1) + ' из ' + round.redo.length :
       (round.index+1) + ' из ' + round.initial;
     let body = '';
@@ -283,7 +288,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
       body += '<div class="fam-options">' + task.options.map((item,index) => {
         const chosen = result?.given === item.value;
         const state = result ? (item.value === task.answer ? ' fam-matched' : chosen ? ' fam-invalid' : '') : '';
-        return button(media(item.media) + (/\p{Script=Han}/u.test(item.label) ? chinese(item.label) : esc(item.label)),
+        return button(media(item.media) + (isChinese(item.label) ? chinese(item.label,showChoicesReading) : esc(item.label)),
           'option',index,'fam-option'+state,result ? 'disabled' : '');
       }).join('') + '</div>';
     }
@@ -319,7 +324,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
     if (task.kind === 'story') {
       body += task.questions.map((question,index) => '<fieldset class="fam-question"><legend>' +
         esc(question.title) + '</legend><div class="fam-actions">' +
-        question.options.map((value,optionIndex) => button(/\p{Script=Han}/u.test(String(value)) ? chinese(value) : esc(value),
+        question.options.map((value,optionIndex) => button(isChinese(value) ? chinese(value,Boolean(result)) : esc(value),
           'story',index+':'+optionIndex, result ? (value === question.answer ? 'fam-matched' :
             value === round.answered[index] ? 'fam-invalid' : '') : '',
           'aria-pressed="' + (round.answered[index] === value) + '"' + (result ? ' disabled' : ''))).join('') +
@@ -350,8 +355,8 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
         (!result.correct && task.kind === 'read' && result.given ? ' Твой ответ: ' + esc(result.given) : '') +
         '</div>' + answerHtml(task) + button('Дальше','next','','primary');
     }
-    render('<h1>' + esc(round.title) + '</h1><article class="panel fam-task"><h2' +
-      (/\p{Script=Han}/u.test(task.title) ? ' lang="zh-CN" class="fam-cn"' : '') + '>' + esc(task.title) +
+    render('<h1>' + esc(round.title) + '</h1><article class="panel fam-task"><h2>' +
+      (isChinese(task.title) ? chinese(task.title) : esc(task.title)) +
       '</h2>' + body + '</article>',prefix);
     if (reset) {
       window.scrollTo(0,0);
@@ -362,7 +367,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo}) {
   function answerHtml(task) {
     const word = task.word;
     return '<div class="fam-answer"><div class="fam-target">' + chinese(task.answer) + '</div>' +
-      (word ? '<div>' + esc(word.py) + (progress.transcript ? ' · ' + esc(word.reading) : '') + '</div>' : '') +
+      (word ? '<div>' + esc(word.py) + '</div>' : '') +
       audioButtons(task.answer) + '</div>';
   }
 

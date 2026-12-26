@@ -2,18 +2,18 @@
 
 window.allaFamilyData = function ({shuffle, numInfo}) {
   const people = [
-    ['dad','爸爸','bàba','ба ба','Папа','大卫','Да вэй',48],
-    ['mom','妈妈','māma','ма ма','Мама','安娜','Ан на',45],
-    ['grandpa','爷爷','yéye','йе йе','Дедушка','老王','Лао ван',78,'По отцовской линии.',['е е']],
-    ['grandma','奶奶','nǎinai','най най','Бабушка','小兰','Сяо лан',75,'По отцовской линии.'],
-    ['uncle','叔叔','shūshu','шу шу','Дядя','小刚','Сяо ган',40,'Младший брат отца.'],
-    ['aunt','阿姨','āyí','а йи','Тётя','小芳','Сяо фан',38,'Так также обращаются к взрослой женщине, например к помощнице по дому.',['а и']],
-    ['olderBrother','哥哥','gēge','гэ гэ','Старший брат','小明','Сяо мин',18,'Старше тебя.',['ге ге']],
-    ['youngerBrother','弟弟','dìdi','ди ди','Младший брат','小东','Сяо дун',12,'Младше тебя.'],
-    ['olderSister','姐姐','jiějie','цзе цзе','Старшая сестра','小美','Сяо мэй',20,'Старше тебя.',['дзе дзе']],
-    ['youngerSister','妹妹','mèimei','мэй мэй','Младшая сестра','小丽','Сяо ли',10,'Младше тебя.',['мей мей']]
-  ].map(([id,hz,py,reading,ru,name,nameRu,age,detail,spellings], portrait) => ({
-    id,hz,py,reading,ru,name,nameRu,age,detail,spellings,portrait
+    ['dad','爸爸','bàba','ба ба','Папа','大卫','dàwèi',48],
+    ['mom','妈妈','māma','ма ма','Мама','安娜','ānnà',45],
+    ['grandpa','爷爷','yéye','йе йе','Дедушка','老王','lǎowáng',78,'По отцовской линии.',['е е']],
+    ['grandma','奶奶','nǎinai','най най','Бабушка','小兰','xiǎolán',75,'По отцовской линии.'],
+    ['uncle','叔叔','shūshu','шу шу','Дядя','小刚','xiǎogāng',40,'Младший брат отца.'],
+    ['aunt','阿姨','āyí','а йи','Тётя','小芳','xiǎofāng',38,'Так также обращаются к взрослой женщине, например к помощнице по дому.',['а и']],
+    ['olderBrother','哥哥','gēge','гэ гэ','Старший брат','小明','xiǎomíng',18,'Старше тебя.',['ге ге']],
+    ['youngerBrother','弟弟','dìdi','ди ди','Младший брат','小东','xiǎodōng',12,'Младше тебя.'],
+    ['olderSister','姐姐','jiějie','цзе цзе','Старшая сестра','小美','xiǎoměi',20,'Старше тебя.',['дзе дзе']],
+    ['youngerSister','妹妹','mèimei','мэй мэй','Младшая сестра','小丽','xiǎolì',10,'Младше тебя.',['мей мей']]
+  ].map(([id,hz,py,reading,ru,name,namePy,age,detail,spellings], portrait) => ({
+    id,hz,py,reading,ru,name,namePy,age,detail,spellings,portrait
   }));
   const stairs = [
     ['upstairs','楼上','lóushàng','лоу шан','Наверху, этажом выше'],
@@ -22,7 +22,36 @@ window.allaFamilyData = function ({shuffle, numInfo}) {
     ['goDown','下楼','xià lóu','ся лоу','Спускаться вниз']
   ].map(([id,hz,py,reading,ru]) => ({id,hz,py,reading,ru}));
   const words = [...people, ...stairs];
-  const byId = Object.fromEntries(words.map(word => [word.id, word]));
+  const readings = new Map([
+    ...words.map(({hz,py}) => [hz,py]),
+    ...people.map(({name,namePy}) => [name,namePy]),
+    ...Object.entries({
+      家人:'jiārén', 公园:'gōngyuán', 超市:'chāoshì', 洗手间:'xǐshǒujiān',
+      中国:'zhōngguó', 广州:'guǎngzhōu', 西瓜:'xīguā', 牛奶:'niúnǎi',
+      纸巾:'zhǐjīn', 生蚝:'shēngháo', 这个:'zhège', 那个:'nèige',
+      我们:'wǒmen', 你们:'nǐmen', 他们:'tāmen', 哪里:'nǎli', 什么:'shénme',
+      名字:'míngzi', 中文:'zhōngwén', 演员:'yǎnyuán', 喜欢:'xǐhuan', 星期天:'xīngqītiān',
+      我:'wǒ', 你:'nǐ', 他:'tā', 她:'tā', 这:'zhè', 是:'shì', 谁:'shéi', 的:'de', 吗:'ma',
+      家:'jiā', 在:'zài', 住:'zhù', 楼:'lóu', 叫:'jiào', 多:'duō', 大:'dà', 几:'jǐ',
+      想:'xiǎng', 去:'qù', 买:'mǎi', 吃:'chī', 喝:'hē', 和:'hé', 水:'shuǐ', 书:'shū',
+      会:'huì', 说:'shuō', 岁:'suì', 零:'líng', 一:'yī', 二:'èr', 三:'sān',
+      四:'sì', 五:'wǔ', 六:'liù', 七:'qī', 八:'bā', 九:'jiǔ', 十:'shí'
+    })
+  ]);
+  const readingWords = [...readings.keys()].sort((a,b) => b.length - a.length);
+  const punctuation = {'。':'.','，':',','、':',','？':'?','！':'!'};
+
+  function pinyinFor(text) {
+    return text.replace(/\p{Script=Han}+/gu, phrase => {
+      const parts = [];
+      for (let index = 0; index < phrase.length;) {
+        const word = readingWords.find(word => phrase.startsWith(word,index)) || phrase[index];
+        parts.push(readings.get(word) || word);
+        index += word.length;
+      }
+      return parts.join(' ');
+    }).replace(/[。？，、！]/gu, mark => punctuation[mark] + ' ').trim();
+  }
   const [dad,mom,grandpa,grandma,uncle,aunt,olderBrother,youngerBrother,olderSister,youngerSister] = people;
   const [upstairs,downstairs,goUp,goDown] = stairs;
   const [home,park,shop,wc,china,floor6,guangzhou] = [
@@ -337,5 +366,5 @@ window.allaFamilyData = function ({shuffle, numInfo}) {
       ['Скажи сама','Переведи вслух и сравни с примером.',[speaking]]
     ]}
   ];
-  return {words,people,categories};
+  return {words,people,categories,pinyinFor};
 };

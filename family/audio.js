@@ -177,8 +177,8 @@ window.ALLA_FAMILY_RECORDINGS = new Map([
   [
     "这是谁？",
     {
-      "path": "audio/lily-xu/family-02-08.mp3",
-      "durationMs": 1196
+      "path": "audio/lily-xu/family-02-08-shei.mp3",
+      "durationMs": 2400
     }
   ],
   [
@@ -1556,36 +1556,36 @@ window.ALLA_FAMILY_RECORDINGS = new Map([
   [
     "四十五岁。住在三楼。喜欢喝牛奶。是谁？",
     {
-      "path": "audio/lily-xu/family-07-06.mp3",
-      "durationMs": 9192
+      "path": "audio/lily-xu/family-07-06-shei.mp3",
+      "durationMs": 9570
     }
   ],
   [
     "十八岁。住在六楼。喜欢喝水。是谁？",
     {
-      "path": "audio/lily-xu/family-07-07.mp3",
-      "durationMs": 9171
+      "path": "audio/lily-xu/family-07-07-shei.mp3",
+      "durationMs": 9650
     }
   ],
   [
     "十二岁。住在十二楼。喜欢喝牛奶。是谁？",
     {
-      "path": "audio/lily-xu/family-07-08.mp3",
-      "durationMs": 9791
+      "path": "audio/lily-xu/family-07-08-shei.mp3",
+      "durationMs": 10070
     }
   ],
   [
     "四十五岁。住在八楼。喜欢吃西瓜。是谁？",
     {
-      "path": "audio/lily-xu/family-07-09.mp3",
-      "durationMs": 9234
+      "path": "audio/lily-xu/family-07-09-shei.mp3",
+      "durationMs": 9860
     }
   ],
   [
     "七十八岁。住在六楼。喜欢喝牛奶。是谁？",
     {
-      "path": "audio/lily-xu/family-07-10.mp3",
-      "durationMs": 9520
+      "path": "audio/lily-xu/family-07-10-shei.mp3",
+      "durationMs": 9960
     }
   ],
   [

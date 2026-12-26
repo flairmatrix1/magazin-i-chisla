@@ -12,7 +12,27 @@
 .fam .btn:disabled.fam-matched, .fam .btn:disabled.fam-invalid { opacity:1; }
 .fam .btn .fam-cn { font-size:23px; }
 .fam-cn { font-family:var(--f-hanzi); font-weight:700; }
-.fam h2.fam-cn, .fam-target { font-size:clamp(24px,6vw,34px); }
+.fam-writing {
+  display:inline-flex;
+  flex-direction:column;
+  align-items:inherit;
+  max-width:100%;
+  min-width:0;
+  vertical-align:top;
+}
+.fam-ru {
+  color:var(--muted);
+  font-family:var(--f-pinyin);
+  font-size:15px;
+  font-weight:600;
+  letter-spacing:normal;
+  line-height:1.55;
+  margin-top:2px;
+}
+.fam h1 .fam-ru { display:block; }
+.fam h2 .fam-ru, .fam-answer .fam-ru { font-size:17px; }
+.fam-pair-tile .fam-ru, .fam-floor-name .fam-ru { font-size:13px; }
+.fam h2 .fam-cn, .fam-target { font-size:clamp(24px,6vw,34px); }
 .fam-nav, .fam-actions, .fam-categories {
   display:flex;
   flex-wrap:wrap;

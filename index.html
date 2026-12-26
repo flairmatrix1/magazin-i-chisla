@@ -10,7 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%233545C8%22/%3E%3Ctext x=%2232%22 y=%2245%22 font-size=%2236%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3E%E5%AF%B9%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=Noto+Sans:wght@500;600&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap">
-<link rel="stylesheet" href="family/family.css">
+<link rel="stylesheet" href="family/family.css?v=family-readings">
 <style id="app-style">
 /* Layout: one column of tappable panels for menus; the game is a full-height grid of open cards that never moves */
 :root{
@@ -199,9 +199,9 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0
 <div id="app"></div>
 
 <script src="audio/lily-xu/catalog.js"></script>
-<script src="family/audio.js?v=lily-xu"></script>
-<script src="family/data.js"></script>
-<script src="family/family.js"></script>
+<script src="family/audio.js?v=family-readings"></script>
+<script src="family/data.js?v=family-readings"></script>
+<script src="family/family.js?v=family-readings"></script>
 <script>
 (function(){
 'use strict';
@@ -411,7 +411,7 @@ function addReadingTone(part){
   return russian.slice(0, after) + READING_TONES[tone] + russian.slice(after);
 }
 
-function russianPronunciation(word){
+function russianPronunciation(word, separateSyllables = false){
   const raw = String(word.py || '').trim();
   const text = numToMarks(raw).toLowerCase().normalize('NFC');
   const groups = [];
@@ -452,7 +452,10 @@ function russianPronunciation(word){
       }
     });
   }
-  const result = groups.map(group => typeof group === 'string' ? group : group.map(addReadingTone).join('')).join('');
+  const result = groups.map(group => typeof group === 'string' ? group : group.map(part => {
+    const reading = addReadingTone(part);
+    return separateSyllables ? reading.trim() : reading;
+  }).join(separateSyllables ? ' ' : '')).join('');
   const last = {'？':'?', '。':'.', '！':'!'}[hanzi.at(-1)];
   return last && !result.endsWith(last) ? result + last : result;
 }
@@ -2031,7 +2034,7 @@ function route(){
 }
 window.addEventListener('hashchange', function(){ if (screen !== 'editor' && screen !== 'game' && screen !== 'quiz') { round = null; quiz = null; route(); } });
 if (window.ResizeObserver) { new ResizeObserver(function(){ if (screen === 'game') fitBoard(); }).observe(app); }
-var family = window.createAllaFamily({app,esc,shuffle,load,save,say,numInfo});
+var family = window.createAllaFamily({app,esc,shuffle,load,save,say,numInfo,russianPronunciation});
 route();
 })();
 </script>
