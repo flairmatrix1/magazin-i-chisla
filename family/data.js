@@ -1,0 +1,341 @@
+'use strict';
+
+window.allaFamilyData = function ({shuffle, numInfo}) {
+  const people = [
+    ['dad','爸爸','bàba','ба ба','Папа','大卫','Да вэй',48],
+    ['mom','妈妈','māma','ма ма','Мама','安娜','Ан на',45],
+    ['grandpa','爷爷','yéye','йе йе','Дедушка','老王','Лао ван',78,'По отцовской линии.',['е е']],
+    ['grandma','奶奶','nǎinai','най най','Бабушка','小兰','Сяо лан',75,'По отцовской линии.'],
+    ['uncle','叔叔','shūshu','шу шу','Дядя','小刚','Сяо ган',40,'Младший брат отца.'],
+    ['aunt','阿姨','āyí','а йи','Тётя','小芳','Сяо фан',38,'Так также обращаются к взрослой женщине, например к помощнице по дому.',['а и']],
+    ['olderBrother','哥哥','gēge','гэ гэ','Старший брат','小明','Сяо мин',18,'Старше тебя.',['ге ге']],
+    ['youngerBrother','弟弟','dìdi','ди ди','Младший брат','小东','Сяо дун',12,'Младше тебя.'],
+    ['olderSister','姐姐','jiějie','цзе цзе','Старшая сестра','小美','Сяо мэй',20,'Старше тебя.',['дзе дзе']],
+    ['youngerSister','妹妹','mèimei','мэй мэй','Младшая сестра','小丽','Сяо ли',10,'Младше тебя.',['мей мей']]
+  ].map(([id,hz,py,reading,ru,name,nameRu,age,detail,spellings], portrait) => ({
+    id,hz,py,reading,ru,name,nameRu,age,detail,spellings,portrait
+  }));
+  const stairs = [
+    ['upstairs','楼上','lóushàng','лоу шан','Наверху, этажом выше'],
+    ['downstairs','楼下','lóuxià','лоу ся','Внизу, этажом ниже'],
+    ['goUp','上楼','shàng lóu','шан лоу','Подниматься наверх'],
+    ['goDown','下楼','xià lóu','ся лоу','Спускаться вниз']
+  ].map(([id,hz,py,reading,ru]) => ({id,hz,py,reading,ru}));
+  const words = [...people, ...stairs];
+  const byId = Object.fromEntries(words.map(word => [word.id, word]));
+  const [dad,mom,grandpa,grandma,uncle,aunt,olderBrother,youngerBrother,olderSister,youngerSister] = people;
+  const [upstairs,downstairs,goUp,goDown] = stairs;
+  const [home,park,shop,wc,china,floor6,guangzhou] = [
+    ['家','🏠','Дом'],['公园','🌳','Парк'],['超市','🛒','Супермаркет'],
+    ['洗手间','🚻','Туалет'],['中国','🇨🇳','Китай'],['六楼','🏢','6-й этаж'],['广州','🏙️','Гуанчжоу']
+  ].map(([hz,icon,ru]) => ({hz,icon,ru}));
+  const [melon,milk,tissues,water,book,oysters,thisOne,thatOne] = [
+    ['西瓜','🍉','Арбуз'],['牛奶','🥛','Молоко'],['纸巾','🧻','Салфетки'],
+    ['水','💧','Вода'],['书','📖','Книга'],['生蚝','🦪','Устрицы'],
+    ['这个','🟢','Вот это'],['那个','🔵','Вон то']
+  ].map(([hz,icon,ru]) => ({hz,icon,ru}));
+
+  const n = value => numInfo(value).hz;
+  const pict = person => ({person});
+  const stair = (movement, person = mom) => ({movement, person});
+  const scene = (person, place, action = 'Находится') =>
+    place.icon ? {person, icons:[place], action} : {...stair(place,person), action};
+  const option = (value, label = value, media) => ({value,label,media});
+  const sample = (items, current, count = 3) => shuffle(items.filter(item => item !== current)).slice(0, count);
+  const choices = (items, target, make) => shuffle([target, ...sample(items,target)]).map(make);
+  const quiz = (title, answer, options, extra = {}) =>
+    ({kind:'choice',title,answer,options,...extra});
+  const build = (title, tokens, extra = {}) => ({
+    kind:'tiles',title,tokens,answer:tokens.join('') + (extra.end ?? '。'),...extra
+  });
+  const mode = (id,label,tasks,extra = {}) => ({
+    id,label,tasks:tasks.map((task,index) => ({id:id + ':' + (task.key ?? index),...task})),...extra
+  });
+
+  const matching = ['ru','picture','sound'].map((variant,index) => {
+    const label = ['Иероглифы и перевод','Иероглифы и картинки','Озвучка и иероглифы'][index];
+    return mode('pairs-'+variant,label,words.map(word => ({
+      kind:'pair',title:label,variant,word,answer:word.hz,key:word.id,
+      media: word.name ? pict(word) : stair(word)
+    })),{board:true});
+  });
+
+  const who = [
+    mode('who-answer','Картинка → предложение',people.map(person => {
+      const answer = item => '这是我' + item.hz + '。';
+      return quiz('这是谁？',answer(person),choices(people,person,item => option(answer(item))),{
+        media:pict(person), audio:'这是谁？'
+      });
+    })),
+    mode('who-hear','Звук → картинка',people.map(person => {
+      const answer = '这是我' + person.hz + '。';
+      return quiz('Кого назвали?',answer,choices(people,person,item => option(
+        '这是我' + item.hz + '。','',pict(item))),{audio:answer});
+    }))
+  ];
+
+  const pronouns = [
+    ['我',['Мой','Моя']],['你',['Твой','Твоя']],['他',['Его','Его']],['她',['Её','Её']],
+    ['我们',['Наш','Наша']],['你们',['Ваш','Ваша']],['他们',['Их','Их']]
+  ];
+  const [i,you,he,she,we,youAll,they] = pronouns;
+  const feminine = new Set([mom,grandma,aunt,olderSister,youngerSister]);
+  const requiredPossessives = [
+    [i,mom],[you,dad],[he,grandpa],[she,grandma],[i,olderBrother],[you,youngerBrother],
+    [she,olderSister],[he,youngerSister],[i,uncle],[you,aunt],[we,mom],[they,dad],[youAll,grandma],[he,olderSister]
+  ];
+  const allPossessives = [
+    ...requiredPossessives,
+    ...pronouns.flatMap(pronoun => people.filter(person =>
+      !requiredPossessives.some(([who,relative]) => who === pronoun && relative === person))
+      .map(person => [pronoun,person]))
+  ];
+  const possessives = mode('possess','Местоимение и родственник',allPossessives.map(([pronoun,person]) =>
+    build(pronoun[1][Number(feminine.has(person))] + ' ' + person.ru.toLowerCase(),[pronoun[0],person.hz],{
+      end:'',groups:[
+        {label:'Чей?',options:[pronoun,...sample(pronouns,pronoun)].map(item => item[0])},
+        {label:'Кто?',options:[person,...sample(people,person)].map(item => item.hz)}
+      ]
+    })
+  ),{requiredCount:requiredPossessives.length});
+
+  const reading = mode('reading','Русскими буквами',words.map(word => ({
+    kind:'read', title:word.ru, answer:word.hz, word, key:word.id
+  })));
+
+  const nameAnswers = [
+    [youngerBrother,'你弟弟','我弟弟'],[youngerBrother,'弟弟','他'],[grandma,'你的奶奶','我奶奶'],
+    [olderSister,'你姐姐','我姐姐'],[dad,'你爸爸','我爸爸'],[aunt,'你的阿姨','我阿姨'],
+    [uncle,'你的叔叔','我叔叔'],[mom,'你妈妈','我妈妈']
+  ].map(([person,question,subject]) => build(question + '叫什么名字？',[subject,'叫',person.name],{
+    audio:question + '叫什么名字？',media:{person,profile:true},name:person.name
+  }));
+  const ageAnswers = [olderBrother,youngerBrother,youngerSister,mom,grandpa,dad,aunt,olderSister,uncle,grandma]
+    .map((person,index) => {
+      const question = (index % 3 === 2 ? '你的' : '你') + person.hz + '多大？';
+      return build(question,['我' + person.hz,n(person.age),'岁'],{
+        audio:question,media:{person,profile:true},name:person.name
+      });
+    });
+  const formQuestions = [
+    ['Как зовут её старшего брата？','她',olderBrother,true],['Как зовут твою маму？','你',mom,true],
+    ['Как зовут его папу？','他',dad,true],['Как зовут её младшую сестру？','她',youngerSister,true],
+    ['Сколько лет твоему дедушке？','你',grandpa,false],['Сколько лет его старшей сестре？','他',olderSister,false],
+    ['Сколько лет её младшему брату？','她',youngerBrother,false]
+  ].map(([ru,subject,person,isName]) => build(ru.replace('？','?'),[
+    subject,person.hz,...(isName ? ['叫','什么','名字'] : ['多大'])
+  ],{end:'？'}));
+  const names = [
+    mode('name-answer','Ответь на вопрос',nameAnswers.flatMap((task,index) =>
+      [task,ageAnswers[index]]).concat(ageAnswers.slice(nameAnswers.length))),
+    mode('name-ask','Задай вопрос',formQuestions)
+  ];
+
+  const listenKin = allPossessives.slice(0,requiredPossessives.length).map(([pronoun,person],index) => {
+    const audio = pronoun[0] + person.hz;
+    const label = (p,r) => p[1][Number(feminine.has(r))] + ' ' + r.ru.toLowerCase();
+    const otherPronoun = pronoun === you ? i : you;
+    const close = new Map([[olderSister,[youngerSister,olderBrother]],[youngerSister,[olderSister,youngerBrother]],
+      [olderBrother,[youngerBrother,olderSister]],[youngerBrother,[olderBrother,youngerSister]]]);
+    const wrong = close.get(person) || sample(people,person,2);
+    return quiz('Кого назвали?', audio, shuffle([
+      option(audio,label(pronoun,person)),
+      option('relative',label(pronoun,wrong[0])),
+      option('pronoun',label(otherPronoun,person)),
+      option('second-relative',label(pronoun,wrong[1]))
+    ]),{audio,key:index});
+  });
+  const listenAge = people.map(person => {
+    const audio = '我' + person.hz + n(person.age) + '岁。';
+    const distractors = person === olderBrother ? [80,28,16] :
+      [person.age + 2,person.age + 10,person.age - 1];
+    return quiz('Сколько лет?',audio,shuffle([option(audio,person.age), ...distractors.map(age =>
+      option(String(age)))]),{audio});
+  });
+  const storyData = [
+    [youngerSister,'我妹妹叫小丽。她十岁。','Как зовут младшую сестру？',[youngerSister.name,olderSister.name,grandma.name]],
+    [olderBrother,'我哥哥叫小明。他十八岁。','Как зовут старшего брата？',[olderBrother.name,youngerBrother.name,uncle.name]],
+    [dad,'我爸爸四十八岁。他住在广州。','Где живёт папа？',['В Гуанчжоу','В Пекине','В Москве']],
+    [grandma,'我奶奶七十五岁。她喜欢中国。','Какая страна нравится бабушке？',['Китай','Россия','Ещё не знает']],
+    [olderSister,'我姐姐二十岁。她会说中文。','На каком языке она умеет говорить？',['На китайском','На русском','На английском']],
+    [youngerBrother,'我弟弟十二岁。他在家。','Где сейчас младший брат？',['Дома','В парке','В супермаркете']],
+    [uncle,'我叔叔四十岁。他是演员。','Кем работает дядя？',['Актёр','Учитель','Студент']],
+    [mom,'我妈妈叫安娜。她喜欢喝牛奶。','Что любит пить мама？',['Молоко','Воду','Чай']]
+  ];
+  const story = storyData.map(([person,audio,question,options]) => ({
+    kind:'story',title:'Послушай рассказ и ответь на два вопроса',audio,answer:audio,
+    questions:[
+      {title:question.replace('？','?'),options:shuffle([...options]),answer:options[0]},
+      person === mom
+        ? {title:'Как зовут маму?',options:shuffle([mom.name,aunt.name,grandma.name]),answer:mom.name}
+        : {title:'Сколько лет?',options:shuffle([person.age,person.age + 2,person.age === 10 ? 20 : person.age - 1]),answer:person.age}
+    ]
+  }));
+  const listening = [
+    mode('listen-kin','Услышь родственника',listenKin),mode('listen-age','Услышь возраст',listenAge),
+    mode('listen-story','Послушай рассказ',story)
+  ];
+
+  const places = [
+    [grandma,home,'我'],[grandpa,park,'我'],[uncle,shop,'他'],[aunt,wc,'我'],
+    [olderBrother,china,'我'],[youngerBrother,floor6,'你'],[olderSister,upstairs,'我'],
+    [youngerSister,downstairs,'我'],[youngerSister,wc,'她'],[mom,downstairs,'我']
+  ];
+  const where = [
+    mode('where-answer','Ответь, где находится персонаж',places.map(([person,place,pronoun]) => {
+      const question = (pronoun === '我' ? '你' : pronoun === '你' ? '我' : pronoun) + person.hz + '在哪里？';
+      return build(question,[pronoun + person.hz,'在',place.hz],{
+        media:scene(person,place,''),audio:question
+      });
+    })),
+    mode('where-hear','Звук → место',places.map(([person,place,pronoun]) => {
+      const answer = pronoun + person.hz + '在' + place.hz + '。';
+      const alternatives = shuffle([...new Set(places.map(([,location]) => location))].filter(item => item !== place)).slice(0,2);
+      return quiz('Где находится родственник?',answer,shuffle([
+        option(answer,'',scene(person,place,'')),
+        ...alternatives.map((location,index) => option('place-'+index,'',scene(person,location,''))),
+        option('person','',scene(sample(people,person,1)[0],place,''))
+      ]),{audio:answer});
+    }))
+  ];
+
+  const stairSentence = movement => '我妈妈' + (stairs.indexOf(movement) < 2 ? '在' : '') + movement.hz + '。';
+  const stairTasks = [
+    ['Моя бабушка наверху.', ['我奶奶','在','楼上']],
+    ['Мой дедушка внизу.', ['我爷爷','在','楼下']],
+    ['Мой старший брат хочет подняться наверх.', ['我哥哥','想','上楼']],
+    ['Моя младшая сестра хочет спуститься вниз.', ['我妹妹','想','下楼']],
+    ['Твоя мама наверху?', ['你妈妈','在','楼上','吗'],'？'],
+    ['Твой папа хочет спуститься?', ['你爸爸','想','下楼','吗'],'？']
+  ].map(([ru,tokens,end]) => build(ru,tokens,{end:end || '。'}));
+  const staircase = [
+    mode('stairs-hear','Звук → лестница', [mom,grandma].flatMap(person => stairs.map(movement =>
+      quiz('Выбери картинку',movement.hz,choices(stairs,movement,item =>
+        option(item.hz,'',stair(item,person))),{audio:movement.hz})
+    ))),
+    mode('stairs-read','Лестница → предложение',[mom,dad].flatMap(person => stairs.map(movement => {
+      const sentence = value => stairSentence(value).replace(mom.hz,person.hz);
+      return quiz('Что на картинке?',sentence(movement),choices(stairs,movement,item => option(sentence(item))),{
+        media:stair(movement,person)
+      });
+    }))),
+    mode('stairs-build','Собери предложение',stairTasks)
+  ];
+
+  const residents = [[grandma,3],[grandpa,6],[olderBrother,12],[youngerSister,8],[uncle,15],[olderSister,2],[youngerBrother,10]];
+  const floors = [
+    mode('floor-listen','Рассели родственников',residents.map(([person,floor]) => {
+      const answer = '我' + person.hz + '住在' + n(floor) + '楼。';
+      return {kind:'building',title:'Выбери родственника и нажми на этаж',audio:answer,answer,person,floor,residents};
+    })),
+    mode('floor-build','Ответь, на каком этаже живёт',residents.map(([person,floor]) => {
+      const question = '你' + person.hz + '住在几楼？';
+      return build(question,['我' + person.hz,'住','在',n(floor) + '楼'],{
+        audio:question,media:{house:residents,highlight:person.id}
+      });
+    }))
+  ];
+
+  const shopTask = (person,goods,prefix) => build('Что хочет купить ' + person.ru.toLowerCase() + '?',[
+    prefix + person.hz,'想','买',...goods.flatMap((item,index) => index ? ['和',item.hz] : [item.hz])
+  ],{media:{person,icons:goods,action:'Хочет купить'}});
+  const shopTwo = [
+    [mom,[water,milk]],[youngerBrother,[book,tissues]],[olderSister,[melon,oysters]],
+    [dad,[milk,book]],[grandma,[water,melon]],[uncle,[milk,tissues]]
+  ];
+  const shopping = [
+    mode('shop-one','Один товар',[[grandma,melon],[grandpa,milk],[uncle,tissues],[aunt,water],
+      [olderBrother,book],[olderSister,oysters]].map(([person,good]) => shopTask(person,[good],''))),
+    mode('shop-two','Два товара',shopTwo.map(([person,goods]) => shopTask(person,goods,'我')))
+  ];
+
+  const scenesData = [
+    [olderBrother,shop,'想去','Хочет пойти',park,youngerBrother,grandpa,'我的'],
+    [youngerSister,park,'想去','Хочет пойти',shop,olderSister,aunt],
+    [olderSister,milk,'想买','Хочет купить',water,youngerSister,mom],
+    [youngerBrother,downstairs,'在','Находится',upstairs,olderBrother,dad],
+    [olderBrother,goUp,'想','Хочет',goDown,youngerBrother,grandpa],
+    [dad,guangzhou,'住在','Живёт',china,uncle,grandpa],
+    [grandma,shop,'在','Находится',park,grandpa,mom],
+    [grandpa,goDown,'想','Хочет',goUp,grandma,dad],
+    [mom,thisOne,'想买','Хочет купить',thatOne,aunt,grandma],
+    [uncle,thatOne,'想买','Хочет купить',thisOne,dad,grandpa]
+  ];
+  const pictures = mode('listen-scene','Узнай всю фразу',scenesData.map((
+    [person,place,verb,action,otherPlace,otherPerson,thirdPerson,subject = '我']
+  ) => {
+    const audio = subject + person.hz + verb + place.hz + '。';
+    return quiz('Выбери картинку к фразе',audio,shuffle([
+      option(audio,'',scene(person,place,action)),
+      option('place','',scene(person,otherPlace,action)),
+      option('person','',scene(otherPerson,place,action)),
+      option('third','',scene(thirdPerson,place,action))
+    ]),{audio});
+  }));
+
+  const detectiveSets = [
+    [[grandma,75,3,melon],[grandpa,78,6,milk],[uncle,45,8,melon],[aunt,45,3,milk]],
+    [[mom,45,3,milk],[dad,45,6,water],[aunt,38,3,milk],[uncle,40,8,melon]],
+    [[olderBrother,18,3,milk],[youngerBrother,12,6,water],[olderSister,18,6,water],[youngerSister,10,6,milk]],
+    [[olderBrother,18,12,water],[youngerBrother,12,10,milk],[olderSister,20,12,milk],[youngerSister,12,12,milk]],
+    [[grandma,75,8,melon],[mom,45,3,milk],[aunt,38,8,melon],[dad,45,8,melon]],
+    [[grandpa,78,6,milk],[dad,48,6,melon],[grandma,78,6,water],[uncle,40,8,milk]]
+  ];
+  const detective = mode('detective','Кто подходит под все подсказки?',detectiveSets.map((table,index) => {
+    const target = table[[3,0,2,3,3,0][index]];
+    const [,age,floor,good] = target;
+    const verb = good === melon ? '吃' : '喝';
+    const audio = n(age) + '岁。住在' + n(floor) + '楼。喜欢' + verb + good.hz + '。是谁？';
+    return quiz('Найди человека по трём подсказкам',audio,shuffle(table).map(([person,years,level,item]) =>
+      option(person === target[0] ? audio : person.id,'',{person,stats:[years + ' лет',level + '-й этаж',item.icon]})),{audio});
+  }));
+
+  const speaking = mode('speaking','Скажи вслух',[
+    ['Это моя старшая сестра.','这是我姐姐。'],
+    ['Как зовут твоего дедушку?','你爷爷叫什么名字？'],
+    ['Моему старшему брату 18 лет.','我哥哥十八岁。'],
+    ['Сколько лет твоей младшей сестре?','你妹妹多大？'],
+    ['Моя бабушка дома.','我奶奶在家。'],
+    ['Мой папа живёт в Гуанчжоу.','我爸爸住在广州。'],
+    ['Его старший брат живёт на шестом этаже.','他哥哥住在六楼。'],
+    ['Её мама наверху.','她妈妈在楼上。'],
+    ['Моя младшая сестра хочет спуститься вниз.','我妹妹想下楼。'],
+    ['Мой дедушка хочет подняться наверх.','我爷爷想上楼。'],
+    ['Твоя мама в супермаркете?','你妈妈在超市吗？'],
+    ['Где твой младший брат?','你弟弟在哪里？'],
+    ['Моя старшая сестра хочет купить книгу.','我姐姐想买书。'],
+    ['Мой дядя говорит по-китайски.','我叔叔说中文。'],
+    ['Моя тётя любит Китай.','我阿姨喜欢中国。'],
+    ['Моя бабушка хочет купить воду и молоко.','我奶奶想买水和牛奶。'],
+    ['На каком этаже живёт твоя старшая сестра?','你姐姐住在几楼？'],
+    ['Мой папа хочет купить вот это.','我爸爸想买这个。'],
+    ['Его младшая сестра хочет пойти в парк.','他妹妹想去公园。'],
+    ['В воскресенье мы с мамой хотим пойти в супермаркет.','星期天我和妈妈想去超市。'],
+    ['Мой младший брат хочет купить молоко.','我弟弟想买牛奶。']
+  ].map(([title,answer]) => ({kind:'self',title,answer})));
+
+  const categories = [
+    {title:'Учу слова',tasks:[
+      ['Найди пару','Сопоставь перевод, картинку или звук с иероглифами.',matching],
+      ['Кто это?','Узнай родственника по картинке или на слух.',who],
+      ['Чей родственник?','Соедини местоимение и название родственника.',[possessives]],
+      ['Напиши, как произносится','Вспомни китайское слово и напиши его русскими буквами.',[reading]]
+    ]},
+    {title:'Составляю предложения',tasks:[
+      ['Как зовут? Сколько лет?','Ответь по карточке персонажа или задай вопрос.',names],
+      ['Где мои родственники?','Потренируй предложения с 在.',where],
+      ['Наверху или вниз?','Различай место и движение по лестнице.',staircase],
+      ['Кто что хочет купить?','Собери предложение об одном или двух товарах.',shopping]
+    ]},
+    {title:'Слушаю и понимаю',tasks:[
+      ['Аудирование','Узнай родственника, возраст или послушай рассказ.',listening],
+      ['Кто на каком этаже живёт?','Рассели семью или собери ответ по картинке дома.',floors],
+      ['Послушай и выбери картинку','Найди сцену, которая соответствует всей фразе.',[pictures]]
+    ]},
+    {title:'Играю и говорю',tasks:[
+      ['Детектив','Выбери персонажа по возрасту, этажу и любимой еде.',[detective]],
+      ['Скажи сама','Переведи вслух и сравни с примером.',[speaking]]
+    ]}
+  ];
+  return {words,people,categories};
+};

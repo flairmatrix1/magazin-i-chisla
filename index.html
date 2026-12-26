@@ -10,6 +10,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%233545C8%22/%3E%3Ctext x=%2232%22 y=%2245%22 font-size=%2236%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22sans-serif%22%3E%E5%AF%B9%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700&family=Noto+Sans:wght@500;600&family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="family/family.css">
 <style id="app-style">
 /* Layout: one column of tappable panels for menus; the game is a full-height grid of open cards that never moves */
 :root{
@@ -198,6 +199,9 @@ h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0
 <div id="app"></div>
 
 <script src="audio/lily-xu/catalog.js"></script>
+<script src="family/audio.js"></script>
+<script src="family/data.js"></script>
+<script src="family/family.js"></script>
 <script>
 (function(){
 'use strict';
@@ -703,15 +707,17 @@ if (window.speechSynthesis) { pickVoice(); try { window.speechSynthesis.addEvent
 var lastUtter = null; /* держим ссылку, иначе браузер может «потерять» фразу и замолчать */
 var currentRecording = null;
 var recordings = window.ALLA_LILY_RECORDINGS || new Map();
-function say(text, force){
+var familyRecordings = window.ALLA_FAMILY_RECORDINGS || new Map();
+function say(text, force, pace){
+  pace = pace || 1;
   if ((!SOUND && !force) || !text) return 0;
   var previous = currentRecording;
   currentRecording = null;
   if (previous) previous.pause();
 
-  var clip = recordings.get(text);
+  var clip = recordings.get(text) || (screen === 'family' && familyRecordings.get(text));
   if (!clip || !window.Audio) {
-    sayWithDevice(text);
+    sayWithDevice(text, pace);
     return 0;
   }
   if (lastUtter) {
@@ -719,29 +725,30 @@ function say(text, force){
     window.speechSynthesis.cancel();
   }
   var player = new Audio(clip.path);
+  player.playbackRate = pace;
   currentRecording = player;
   function useDeviceVoice(){
     if (currentRecording !== player) return;
     currentRecording = null;
-    sayWithDevice(text);
+    sayWithDevice(text, pace);
   }
   player.addEventListener('error', useDeviceVoice, {once:true});
   player.addEventListener('ended', function(){
     if (currentRecording === player) currentRecording = null;
   }, {once:true});
   player.play().catch(useDeviceVoice);
-  return clip.durationMs;
+  return clip.durationMs / pace;
 }
-function sayWithDevice(text){
+function sayWithDevice(text, pace){
   if (!window.speechSynthesis) return;
   if (!zhVoices.length) pickVoice();
-  sayWith(text, zhVoice, 0);
+  sayWith(text, zhVoice, 0, pace);
 }
-function sayWith(text, voice, tries){
+function sayWith(text, voice, tries, pace){
   var synth = window.speechSynthesis;
   try {
     var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'zh-CN'; if (voice) u.voice = voice; u.rate = 0.85; u._try = tries;
+    u.lang = 'zh-CN'; if (voice) u.voice = voice; u.rate = 0.85 * pace; u._try = tries;
     u.onend = function(){ if (lastUtter === u) lastUtter = null; };
     u.onerror = function(e){
       if (lastUtter === u) lastUtter = null;
@@ -749,7 +756,7 @@ function sayWith(text, voice, tries){
       if (why === 'interrupted' || why === 'canceled' || (u._try || 0) >= 2) return;
       /* голос не сработал: пробуем следующий китайский, потом голос по умолчанию */
       var next = zhVoices[zhVoices.indexOf(u.voice) + 1] || null;
-      sayWith(text, u.voice ? next : null, (u._try || 0) + 1);
+      sayWith(text, u.voice ? next : null, (u._try || 0) + 1, pace);
     };
     u.onstart = function(){ u._started = true; };
     /* голос молчит и не сообщает об ошибке: через 1,5 с пробуем другой */
@@ -758,7 +765,7 @@ function sayWith(text, voice, tries){
       try { synth.cancel(); } catch(e){}
       lastUtter = null;
       var next = zhVoices[zhVoices.indexOf(u.voice) + 1] || null;
-      sayWith(text, u.voice ? next : null, tries + 1);
+      sayWith(text, u.voice ? next : null, tries + 1, pace);
     }, 1500);
     var prev = lastUtter;
     lastUtter = u; u._t = Date.now();
@@ -1360,9 +1367,11 @@ var LESSONS = {
     {kind:'pairs', src:'shop', title:'Слова урока', sub:'多少钱, 这个, 那个, 几个, 要, 不要, 付钱, 美女, 等一下 и местоимения'},
     {kind:'lesson', id:'shop-2', title:'Слова урока 2', sub:'Покупки, короткие фразы, дни недели и месяцы с озвучкой'},
     {kind:'lesson', id:'shop-3', title:'Слова урока 3', sub:'Знакомство, работа, разговор в кафе и три упражнения'},
+    {kind:'lesson', id:'family', title:'Моя семья', sub:'Родственники, аудирование и предложения'},
     {kind:'quiz', q:'listen-price', title:'На слух: цена', sub:'Послушайте цену голосом Lily Xu и выберите сумму'},
     {kind:'quiz', q:'listen-floor', title:'На слух: этаж', sub:'你住几楼？ Выберите этаж из ответа'},
   ]},
+  family: {title:'Моя семья'},
   'shop-2': {title:'Слова урока 2', items:[
     {kind:'vocab', practice:'pairs', src:'shop2-words', title:'Слова', sub:'Послушайте слова и найдите пары «иероглифы и перевод»'},
     {kind:'vocab', practice:'listen', src:'shop2-phrases', limit:10, title:'Фразы', sub:'Послушайте фразу и выберите её перевод'},
@@ -2008,6 +2017,7 @@ function readHash(){ var m = /^#hw=([zj][A-Za-z0-9_-]+)$/.exec(location.hash || 
 function route(){
   lessonSource = null;
   var les = readLesson() || 'shop'; /* эта игра всегда открывает урок */
+  if (les === 'family') { sharedId = null; SHARED_SET = null; lessonId = les; screen = 'family'; family.home(); window.scrollTo(0,0); return; }
   if (les) { sharedId = null; SHARED_SET = null; lessonId = les; renderLesson(); return; }
   lessonId = null;
   var payload = readHash();
@@ -2021,6 +2031,7 @@ function route(){
 }
 window.addEventListener('hashchange', function(){ if (screen !== 'editor' && screen !== 'game' && screen !== 'quiz') { round = null; quiz = null; route(); } });
 if (window.ResizeObserver) { new ResizeObserver(function(){ if (screen === 'game') fitBoard(); }).observe(app); }
+var family = window.createAllaFamily({app,esc,shuffle,load,save,say,numInfo});
 route();
 })();
 </script>
