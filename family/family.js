@@ -204,10 +204,10 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
         '</div>';
     };
     render('<h1>' + esc(round.title) + '</h1><p class="note">' + esc(round.queue[0].title) +
-      '</p><div class="fam-pairs"><div>' + board.left.map(task => card(task,'left')).join('') +
+      '</p><div class="fam-pair-feedback" role="status">' +
+      (board.feedback ? esc(board.feedback) : 'Выбери две карточки.') +
+      '</div><div class="fam-pairs"><div>' + board.left.map(task => card(task,'left')).join('') +
       '</div><div>' + board.right.map(task => card(task,'right')).join('') + '</div></div>' +
-      '<p class="fam-feedback" role="status">' +
-      (board.invalid ? 'Эти карточки не совпадают. Попробуй ещё раз.' : '') + '</p>' +
       (board.matched.size === round.initial ? button(round.redo.length ? 'Повторить ошибки' : 'Итоги раунда','board-done','','primary') : ''),
       board.matched.size + ' из ' + round.initial);
   }
@@ -225,6 +225,7 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
     if (board.leftSelected && board.rightSelected) {
       const target = allTasks.get(board.leftSelected);
       if (board.leftSelected === board.rightSelected) {
+        board.feedback = 'Правильно. ' + target.explanation;
         board.matched.add(id);
         if (!board.wrong.has(id)) {
           record(target,true);
@@ -233,6 +234,9 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
         say(target.answer,true);
       } else {
         board.invalid = {left:board.leftSelected,right:board.rightSelected};
+        const other = allTasks.get(board.rightSelected).word;
+        board.feedback = target.word.hz + ' — «' + target.word.ru.toLowerCase() +
+          '». Справа выбрано «' + other.ru.toLowerCase() + '».';
         board.wrong.add(target.id);
         record(target,false);
       }
@@ -251,7 +255,8 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
       audio:task.variant === 'sound' ? task.word.hz : '',
       visibleWord:task.variant === 'sound' ? '' : task.word.hz,
       options:shuffle(candidates).map(word => ({value:word.hz,label:task.variant === 'ru' ? word.ru :
-        task.variant === 'sound' ? word.hz : '',media:task.variant === 'picture' ? mediaFor(word) : null}))
+        task.variant === 'sound' ? word.hz : '',media:task.variant === 'picture' ? mediaFor(word) : null,
+        detail:word.hz + ' — «' + word.ru.toLowerCase() + '»'}))
     };
   }
 
@@ -365,9 +370,15 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
   }
 
   function answerHtml(task) {
-    const word = task.word;
+    const result = round.result;
+    const wrongChoice = result && !result.correct &&
+      (task.options?.find(option => option.value === result.given)?.detail ||
+        (task.kind === 'building' ? result.given : ''));
     return '<div class="fam-answer"><div class="fam-target">' + chinese(task.answer) + '</div>' +
-      (word ? '<div>' + esc(word.py) + '</div>' : '') +
+      (task.word ? '<div>' + esc(task.word.py) + '</div>' : '') +
+      '<div class="fam-explanation">' +
+      (wrongChoice ? '<p>Твой выбор — ' + esc(wrongChoice) + '.</p>' : '') +
+      '<p>' + esc(task.explanation) + '</p></div>' +
       audioButtons(task.answer) + '</div>';
   }
 
@@ -475,7 +486,8 @@ window.createAllaFamily = function ({app,esc,shuffle,load,save,say,numInfo,russi
         if (!round.staged) return;
         const correct = round.staged === task.person.id && Number(value) === task.floor;
         round.placements[task.person.id] = task.floor;
-        return finish(correct);
+        const person = task.residents.find(([person]) => person.id === round.staged)[0];
+        return finish(correct,person.ru.toLowerCase() + ' и ' + value + '-й этаж');
       }
     }
   }

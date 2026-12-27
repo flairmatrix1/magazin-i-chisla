@@ -93,6 +93,16 @@
 .fam .fam-invalid { background:var(--bad-soft); border-color:var(--bad); }
 .fam-answer { background:var(--accent-soft); border-radius:12px; padding:12px; width:100%; }
 .fam-answer .fam-actions { margin-top:8px; }
+.fam-explanation, .fam-pair-feedback { font-size:15px; line-height:1.55; }
+.fam-explanation { display:grid; gap:5px; margin-top:8px; }
+.fam-explanation p { margin:0; }
+.fam-pair-feedback {
+  min-height:3.1em;
+  border-radius:12px;
+  padding:8px 12px;
+  background:var(--surface);
+}
+
 .fam-question { border:1.5px solid var(--line); border-radius:12px; margin:0; padding:8px 12px 12px; }
 .fam-question legend { padding:0 3px; font-weight:600; }
 
